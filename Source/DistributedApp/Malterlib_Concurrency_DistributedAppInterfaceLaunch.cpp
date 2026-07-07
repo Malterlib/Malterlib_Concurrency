@@ -10,6 +10,8 @@
 
 namespace NMib::NConcurrency
 {
+	// The launcher recognizes ticket requests on stderr by the token in MalterlibDistributedAppInterfaceServerRequestTicket.
+	// When reusing an environment, pass its token as _RequestTicketMagic. Leave the argument empty to generate a random token.
 	CDistributedAppInterfaceLaunchActor::CDistributedAppInterfaceLaunchActor
 		(
 			NWeb::NHTTP::CUrl const &_Address
@@ -19,12 +21,13 @@ namespace NMib::NConcurrency
 			, NStr::CStr const &_Description
 			, NStr::CStr const &_LaunchID
 			, bool _bDelegateTrust
+			, NStr::CStr const &_RequestTicketMagic
 		)
 		: mp_Address(_Address)
 		, mp_TrustManager(_TrustManager)
 		, mp_fOnUseTicket(fg_Move(_fOnUseTicket))
 		, mp_fOnLaunchError(fg_Move(_fOnLaunchError))
-		, mp_RequestTicketMagic(NCryptography::fg_RandomID())
+		, mp_RequestTicketMagic(_RequestTicketMagic.f_IsEmpty() ? NCryptography::fg_RandomID() : _RequestTicketMagic)
 		, mp_Description(_Description)
 		, mp_LaunchID(_LaunchID)
 		, mp_bDelegateTrust(_bDelegateTrust)

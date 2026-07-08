@@ -110,6 +110,34 @@ namespace NMib::NConcurrency
 			)
 		;
 
+		// Persist all removals before opening any saved listen, so obsolete addresses never reach listener setup.
+		// Instances sharing the database aren't serialized: another instance that removes a listen while the enumeration above reads the listens
+		// fails this start, and the next start reads the remaining listens.
+		if (auto fListensToRemove = fg_Move(m_fListensToRemove))
+		{
+			// The callback can be an ordinary function that throws before returning a future, so capture exceptions around the call itself.
+			TCFuture<NContainer::TCVector<CDistributedActorTrustManager_Address>> ListensToRemoveFuture;
+			{
+				auto CaptureScope = co_await (g_CaptureExceptions % "Failed to find the persisted listens to remove");
+				ListensToRemoveFuture = fListensToRemove(ListenConfigs);
+			}
+
+			auto ListensToRemove = co_await (fg_Move(ListensToRemoveFuture) % "Failed to find the persisted listens to remove");
+			for (auto &Address : ListensToRemove)
+			{
+				// Another instance that shares the database, such as one in another enclave of the same root, can remove the listen first.
+				auto RemoveResult = co_await m_Database(&ICDistributedActorTrustManagerDatabase::f_RemoveListenConfig, Address).f_Wrap();
+				if (!RemoveResult)
+				{
+					auto CurrentListenConfigs = co_await (m_Database(&ICDistributedActorTrustManagerDatabase::f_EnumListenConfigs) % "Failed to enumerate listen configs");
+					if (CurrentListenConfigs.f_FindEqual(Address))
+						co_return DMibErrorInstance(fg_Format("Failed to remove listen config from database: {}", RemoveResult.f_GetExceptionStr()));
+				}
+
+				ListenConfigs.f_Remove(Address);
+			}
+		}
+
 		auto Cleanup = fg_OnScopeExitShared
 			(
 				[this, pDestroyed = m_pDestroyed]

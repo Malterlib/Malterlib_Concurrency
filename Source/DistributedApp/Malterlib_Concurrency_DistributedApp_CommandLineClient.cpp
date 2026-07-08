@@ -829,12 +829,14 @@ namespace NMib::NConcurrency
 			{
 				TrustDatabase = Internal.m_Settings.m_RootDirectory / ("CommandLineTrustDatabase.{}"_f << Internal.m_Settings.m_AppName);
 
-				// The trust database below is read only once (when the trust manager is constructed),
-				// so on a cold first install we must not read it before the daemon has written its
-				// command line connection ticket. Wait (via file change notifications) for the ticket
+				// The trust manager loads saved connection addresses during initialization, so on a cold
+				// first install the daemon's command line connection ticket must be present for that
+				// load. Wait (via file change notifications) for the ticket
 				// to appear; best-effort, so a missing daemon still falls through after the timeout.
 				// A command that fails when the app is not running does not wait: an app that has not
-				// written its ticket yet counts as not running.
+				// written its ticket yet counts as not running. A client initialized during socket relocation
+				// can retain the old address and time out because connection retries reuse the address loaded at initialization.
+				// A fresh client reads the replacement address once the app has saved it.
 				if (!_bFailIfNotRunning)
 				{
 					auto BlockingActor = fg_BlockingActor();

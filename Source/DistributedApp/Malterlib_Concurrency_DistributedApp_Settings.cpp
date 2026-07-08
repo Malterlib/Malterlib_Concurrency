@@ -45,6 +45,7 @@ namespace NMib::NConcurrency
 	namespace
 	{
 		CUniversallyUniqueIdentifier g_HostnameRootUUID("8ED61926-AC8A-4793-92C5-DE05547999E7", EUniversallyUniqueIdentifierFormat_Bare);
+		constexpr ch8 const *gc_pLocalSocketHostnamePrefix = "UNIX(666):";
 	}
 
 	auto CDistributedAppActor_InterfaceSettings::fs_ParseEnvironmentOptions(CStr const &_Options) -> EOption
@@ -110,6 +111,149 @@ namespace NMib::NConcurrency
 			return fg_Format("{}/{}{}.socket", _Prefix, m_AppName, TransportSuffix);
 	}
 
+	// Hash the expanded path so identical relative paths to distinct roots get separate socket directories.
+	NStr::CStr CDistributedAppActor_Settings::fp_GetExpandedRootDirectoryHash() const
+	{
+		return fg_GetHashedUuidString(CFile::fs_GetExpandedPath(m_RootDirectory), g_HostnameRootUUID, EUniversallyUniqueIdentifierFormat_AlphaNum);
+	}
+
+	// Returns this root's directory under MalterlibDistributedAppLocalSocketPrefix, or an empty path when the variable is unset or empty.
+	// The app saves the base socket address. The client builds its hostname map from its own environment to reach the enclave socket.
+	// The map must translate the saved base hostname to the app's resolved enclave hostname.
+	NStr::CStr CDistributedAppActor_Settings::f_GetLocalSocketPrefixDirectory() const
+	{
+		CStr SocketPrefix = fg_GetSys()->f_GetEnvironmentVariable("MalterlibDistributedAppLocalSocketPrefix");
+		if (SocketPrefix.f_IsEmpty())
+			return {};
+
+		return CFile::fs_GetExpandedPath(SocketPrefix / fp_GetExpandedRootDirectoryHash());
+	}
+
+	// Matches the base socket filename for _Flags without an enclave suffix. The directory must match the root by expanded path or filesystem identity,
+	// or its name must match a known root hash, as with prefixed or fallback directories. Comparing directory identities can block.
+	bool CDistributedAppActor_Settings::f_IsLocalSocketFileNameOfRoot(NStr::CStr const &_FileName, ELocalSocketFlag _Flags) const
+	{
+		if (CFile::fs_GetFile(_FileName) != CFile::fs_GetFile(fp_GetLocalSocketPath({}, _Flags & ~ELocalSocketFlag::mc_EnclaveSpecific, {})))
+			return false;
+
+		CStr RootDirectory = m_RootDirectory;
+#ifdef DPlatformFamily_Windows
+		RootDirectory = CFile::fs_GetExpandedPath(RootDirectory);
+#endif
+		// Expanding paths matches relative and absolute spellings of the same root. Directory identity also handles aliases through symbolic links, such as /tmp on macOS.
+		CStr Directory = CFile::fs_GetPath(_FileName);
+		if (CFile::fs_GetExpandedPath(Directory) == CFile::fs_GetExpandedPath(RootDirectory))
+			return true;
+
+		if
+		(
+			CFile::fs_FileExists(Directory, EFileAttrib_Directory)
+			&& CFile::fs_FileExists(RootDirectory, EFileAttrib_Directory)
+			&& CFile::fs_GetUniqueIdentifier(Directory) == CFile::fs_GetUniqueIdentifier(RootDirectory)
+		)
+		{
+			return true;
+		}
+
+		// Windows recognizes only the expanded root hash. Other platforms also recognize the configured root hash. A hash of another spelling is
+		// indistinguishable from another root's hash, so startup uses the listen URL recorded in app state to identify these candidates.
+		CStr DirectoryName = CFile::fs_GetFile(Directory);
+		return DirectoryName == fg_GetHashedUuidString(RootDirectory, g_HostnameRootUUID, EUniversallyUniqueIdentifierFormat_AlphaNum) || DirectoryName == fp_GetExpandedRootDirectoryHash();
+	}
+
+	// Matches a UNIX(666): host whose socket path passes f_IsLocalSocketFileNameOfRoot for _Flags. Command line setup generates base listen hosts
+	// with this mode. Hosts with other modes belong to explicitly configured listens.
+	bool CDistributedAppActor_Settings::f_IsLocalSocketHostnameOfRoot(NStr::CStr const &_Hostname, ELocalSocketFlag _Flags) const
+	{
+		if (!fs_IsLocalSocketHostname(_Hostname))
+			return false;
+
+		return f_IsLocalSocketFileNameOfRoot(_Hostname.f_Extract(fg_StrLen(gc_pLocalSocketHostnamePrefix)), _Flags);
+	}
+
+	// Checks the literal UNIX(666): hostname prefix without accessing the filesystem. A match says nothing about which root owns the socket path.
+	bool CDistributedAppActor_Settings::fs_IsLocalSocketHostname(NStr::CStr const &_Hostname)
+	{
+		return _Hostname.f_StartsWith(gc_pLocalSocketHostnamePrefix);
+	}
+
+	NWeb::NHTTP::CURL CDistributedAppActor_Settings::fs_GetLocalSocketURL(NStr::CStr const &_Hostname, ELocalSocketFlag _Flags)
+	{
+		// The root or prefix can contain characters that the URL parser treats as delimiters or escapes.
+		CStr EncodedHostname = NWeb::NHTTP::CURL::fs_PercentEncode(_Hostname, "[]%@");
+		return NWeb::NHTTP::CURL{fg_Format("{}://[{}]/", fg_IsSet(_Flags, ELocalSocketFlag::mc_AuthenticatedUnix) ? "wsa" : "wss", EncodedHostname)};
+	}
+
+	// For a host belonging to this root for _Flags, compare the full URL against the one generated for that host, which may be at an earlier socket path.
+	// An explicitly configured listen with the same URL also matches.
+	bool CDistributedAppActor_Settings::f_IsLocalSocketListenOfRoot(NWeb::NHTTP::CURL const &_URL, ELocalSocketFlag _Flags) const
+	{
+		if (!f_IsLocalSocketHostnameOfRoot(_URL.f_GetHost(), _Flags))
+			return false;
+
+		return _URL == fs_GetLocalSocketURL(_URL.f_GetHost(), _Flags);
+	}
+
+	// Prepare the socket directory before listening. This can block and throws for links and non-directories at the target and at ancestors it creates.
+	// On POSIX, it also throws if another user owns a directory, since the owner could replace socket entries. Existing ancestors are unchecked.
+	// Untrusted users must be unable to replace the socket directory or any existing ancestor.
+	void CDistributedAppActor_Settings::fs_PrepareLocalSocketDirectory(NStr::CStr const &_Directory)
+	{
+		if (_Directory.f_IsEmpty())
+			return;
+
+		auto fExists = [](CStr const &_Path)
+			{
+				return CFile::fs_FileExists(_Path, EFileAttrib_Directory | EFileAttrib_File | EFileAttrib_Link);
+			}
+		;
+
+		// On POSIX, restrict each new ancestor before checking its children.
+		TCVector<CStr> CreatedDirectories;
+		for (CStr Directory = _Directory; !Directory.f_IsEmpty() && !fExists(Directory); Directory = CFile::fs_GetPath(Directory))
+			CreatedDirectories.f_InsertFirst(Directory);
+
+		// Owner-only mode prevents other users from adding entries before validation, subject to inherited ACLs. Windows ignores the mode.
+		if (!CreatedDirectories.f_IsEmpty())
+		{
+			constexpr EFileAttrib c_OwnerOnly = NFile::EFileAttrib_UnixAttributesValid | NFile::EFileAttrib_UserExecute | NFile::EFileAttrib_UserRead | NFile::EFileAttrib_UserWrite;
+			CFile::fs_CreateDirectory(_Directory, c_OwnerOnly, c_OwnerOnly);
+		}
+		else
+			CreatedDirectories.f_Insert(_Directory);
+
+#ifndef DPlatformFamily_Windows
+		CStr User = NSys::fg_UserManagement_GetProcessEffectiveUserName();
+#endif
+		for (auto &Directory : CreatedDirectories)
+		{
+			EFileAttrib DirectoryAttributes = CFile::fs_GetAttributesOnLink(Directory);
+			if ((DirectoryAttributes & EFileAttrib_Link) || !(DirectoryAttributes & EFileAttrib_Directory))
+				DMibError("Local socket directory '{}' is not a directory"_f << Directory);
+
+#ifndef DPlatformFamily_Windows
+			CStr Owner = CFile::fs_GetOwnerOnLink(Directory);
+			if (Owner != User)
+				DMibError("Local socket directory '{}' is owned by '{}' instead of '{}'"_f << Directory << Owner << User);
+
+			// Grant other users only search permission in the mode bits, clearing any existing group write mode. This lets users reach a known socket path
+			// without granting permission to list or modify the directory through its mode. Inherited ACLs remain unchecked.
+			CFile::fs_SetAttributes
+				(
+					Directory
+					, NFile::EFileAttrib_UnixAttributesValid
+					| NFile::EFileAttrib_UserExecute
+					| NFile::EFileAttrib_UserRead
+					| NFile::EFileAttrib_UserWrite
+					| NFile::EFileAttrib_GroupExecute
+					| NFile::EFileAttrib_EveryoneExecute
+				)
+			;
+#endif
+		}
+	}
+
+	// Clients can resolve the socket path without creating or changing the server's directory.
 	NStr::CStr CDistributedAppActor_Settings::f_GetLocalSocketFileName(ELocalSocketFlag _Flags, NStr::CStr const &_Enclave) const
 	{
 		// Fallback directory selection belongs to this instance's m_Enclave; another instance needs its own settings.
@@ -118,19 +262,33 @@ namespace NMib::NConcurrency
 #ifdef DPlatformFamily_Windows
 		RootDirectory = CFile::fs_GetExpandedPath(RootDirectory);
 #endif
-		if (fp_GetLocalSocketPath(RootDirectory, _Flags | ELocalSocketFlag::mc_EnclaveSpecific, m_Enclave).f_GetLen() <= aint(MaxLength))
-			return fp_GetLocalSocketPath(RootDirectory, _Flags, _Enclave);
-
 		CStr ConfigHash = fg_GetHashedUuidString(RootDirectory, g_HostnameRootUUID, EUniversallyUniqueIdentifierFormat_AlphaNum);
-		CStr TempDir = CFile::fs_GetRawTemporaryDirectory();
-#ifdef DPlatformFamily_Windows
-		TempDir = CFile::fs_GetExpandedPath(TempDir);
-#endif
-		CStr Prefix = TempDir / ConfigHash;
-		if (fp_GetLocalSocketPath(Prefix, _Flags | ELocalSocketFlag::mc_EnclaveSpecific, m_Enclave).f_GetLen() <= aint(MaxLength))
-			return fp_GetLocalSocketPath(Prefix, _Flags, _Enclave);
 
-		Prefix = fg_Format("/tmp/{}", ConfigHash);
+		CStr PrefixDirectory = f_GetLocalSocketPrefixDirectory();
+
+		// When a prefix is set, skip the environment's temporary directory because it can share the root's filesystem, which may lack socket support.
+		if (!PrefixDirectory.f_IsEmpty())
+		{
+			if (fp_GetLocalSocketPath(PrefixDirectory, _Flags | ELocalSocketFlag::mc_EnclaveSpecific, m_Enclave).f_GetLen() <= aint(MaxLength))
+				return fp_GetLocalSocketPath(PrefixDirectory, _Flags, _Enclave);
+
+			ConfigHash = fp_GetExpandedRootDirectoryHash();
+		}
+		else
+		{
+			if (fp_GetLocalSocketPath(RootDirectory, _Flags | ELocalSocketFlag::mc_EnclaveSpecific, m_Enclave).f_GetLen() <= aint(MaxLength))
+				return fp_GetLocalSocketPath(RootDirectory, _Flags, _Enclave);
+
+			CStr TempDir = CFile::fs_GetRawTemporaryDirectory();
+#ifdef DPlatformFamily_Windows
+			TempDir = CFile::fs_GetExpandedPath(TempDir);
+#endif
+			CStr Prefix = TempDir / ConfigHash;
+			if (fp_GetLocalSocketPath(Prefix, _Flags | ELocalSocketFlag::mc_EnclaveSpecific, m_Enclave).f_GetLen() <= aint(MaxLength))
+				return fp_GetLocalSocketPath(Prefix, _Flags, _Enclave);
+		}
+
+		CStr Prefix = fg_Format("/tmp/{}", ConfigHash);
 #ifdef DPlatformFamily_Windows
 		Prefix = CFile::fs_GetExpandedPath(Prefix);
 #endif
@@ -145,9 +303,20 @@ namespace NMib::NConcurrency
 		return f_GetLocalSocketFileName(_Flags, "*");
 	}
 
+	// Matches the temporary paths from fg_GetStagedUnixSocketPath that listeners bind before renaming them to the final paths matched by
+	// f_GetLocalSocketWildcard. Pass mc_EnclaveSpecific in _Flags and use a nonempty m_Enclave.
+	// Only the file name becomes a pattern because a POSIX directory name can contain a literal '*'.
+	NStr::CStr CDistributedAppActor_Settings::f_GetStagedLocalSocketWildcard(ELocalSocketFlag _Flags) const
+	{
+		CStr Wildcard = f_GetLocalSocketWildcard(_Flags);
+		CStr FileName = CFile::fs_GetFile(Wildcard);
+
+		return CFile::fs_GetPath(Wildcard) / (FileName.f_Extract(0, FileName.f_FindChar('*')) + "*~*");
+	}
+
 	NStr::CStr CDistributedAppActor_Settings::f_GetLocalSocketHostname(ELocalSocketFlag _Flags) const
 	{
-		return fg_Format("UNIX(666):{}", f_GetLocalSocketFileName(_Flags, m_Enclave));
+		return fg_Format("{}{}", gc_pLocalSocketHostnamePrefix, f_GetLocalSocketFileName(_Flags, m_Enclave));
 	}
 
 	CDistributedAppActor_Settings &&CDistributedAppActor_Settings::f_RootDirectory(CStr const &_RootDirectory) &&

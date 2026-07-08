@@ -11,6 +11,38 @@
 
 namespace NMib::NConcurrency
 {
+	namespace
+	{
+		// Checks the bytes up to the first NUL for four dot-separated decimal parts, each with one to three digits and a value of at most 255.
+		bool fg_IsIPv4AddressLiteral(NStr::CStr const &_Host)
+		{
+			umint nParts = 0;
+			umint nDigits = 0;
+			uint32 Value = 0;
+			for (ch8 const *pParse = _Host.f_GetStr();; ++pParse)
+			{
+				if (*pParse >= '0' && *pParse <= '9')
+				{
+					Value = Value * 10 + uint32(*pParse - '0');
+					if (++nDigits > 3 || Value > 255)
+						return false;
+
+					continue;
+				}
+
+				if (nDigits == 0 || (*pParse != '.' && *pParse != 0))
+					return false;
+
+				++nParts;
+				if (*pParse == 0)
+					return nParts == 4;
+
+				nDigits = 0;
+				Value = 0;
+			}
+		}
+	}
+
 	CDistributedActorTrustManager::CInternal::CTicketInterface::CTicketInterface
 		(
 			CDistributedActorTrustManager::CInternal *_pInternal
@@ -166,11 +198,62 @@ namespace NMib::NConcurrency
 		auto &Internal = *mp_pInternal;
 		co_await Internal.f_WaitForInit();
 
-		// The ticket sends the client to the port the listen is bound to, which for a listen
-		// that asked for any port is not the one in its address
-		auto ServerAddress = co_await Internal.f_GetBoundListenAddress(_Address);
+		NStr::CStr CertificateHost = _Address.m_URL.f_GetHost();
+		CDistributedActorTrustManager_Address ServerAddress = _Address;
+		if (Internal.m_Listen.f_FindEqual(_Address))
+		{
+			// For a listen configured with port zero, the ticket uses the OS-assigned port if the bound address is available. Otherwise, it keeps port zero.
+			ServerAddress = co_await Internal.f_GetBoundListenAddress(_Address);
+		}
+		else
+		{
+			// Without an exact listen match, ticket generation can use a wildcard IPv4 listen with the same scheme and port for a non-loopback IPv4 literal.
+			// Ticket issuance leaves ownership of the requested address and reachability through the listener unverified. IPv6 requires an exact match.
+			NStr::CStr RequestedHost = _Address.m_URL.f_GetHost();
+			if (RequestedHost.f_StartsWith("IPv4:"))
+				RequestedHost = RequestedHost.f_Extract(NStr::fg_StrLen("IPv4:"));
 
-		auto *pServerCertificate = Internal.m_ServerCertificates.f_FindEqual(_Address.m_URL.f_GetHost());
+			// Loopback clients can select local frame sizes that exceed a wildcard listener's receive limit. Require an explicit nonzero port
+			// to preserve the requested URL, which the app interface uses to look up its saved client connection.
+			uint16 RequestedPort = _Address.m_URL.f_HasPort() ? _Address.m_URL.f_GetPort() : uint16(0);
+			if (!fg_IsIPv4AddressLiteral(RequestedHost) || NNetwork::fg_IsLoopbackHostString(RequestedHost) || RequestedPort == 0)
+				co_return DMibErrorInstance("Could not find listen with this address");
+
+			NContainer::TCVector<CDistributedActorTrustManager_Address> WildcardListens;
+			for (auto &Listen : Internal.m_Listen)
+			{
+				auto &ListenAddress = Internal.m_Listen.fs_GetKey(Listen);
+
+				// The translated host determines the listener's bind address.
+				NStr::CStr ListenHost = Internal.f_TranslateHostname(ListenAddress.m_URL.f_GetHost());
+				if ((ListenHost == "0.0.0.0" || ListenHost == "IPv4:0.0.0.0") && ListenAddress.m_URL.f_GetScheme() == _Address.m_URL.f_GetScheme())
+					WildcardListens.f_Insert(ListenAddress);
+			}
+
+			bool bFoundListen = false;
+			for (auto &ListenAddress : WildcardListens)
+			{
+				// While one lookup is suspended, a later candidate can be removed before its lookup begins. Removal after a successful lookup
+				// can leave a ticket that fails to connect, just as when a listen is removed after issuance. A listen configured with port zero
+				// can match only when the address lookup returns its assigned port.
+				auto BoundAddress = co_await Internal.f_GetBoundListenAddress(ListenAddress).f_Wrap();
+				if (!BoundAddress)
+					continue;
+
+				auto &BoundURL = BoundAddress->m_URL;
+				if ((BoundURL.f_HasPort() ? BoundURL.f_GetPort() : BoundURL.f_GetPortFromScheme()) != RequestedPort)
+					continue;
+
+				bFoundListen = true;
+				CertificateHost = ListenAddress.m_URL.f_GetHost();
+				break;
+			}
+
+			if (!bFoundListen)
+				co_return DMibErrorInstance("Could not find listen with this address");
+		}
+
+		auto *pServerCertificate = Internal.m_ServerCertificates.f_FindEqual(CertificateHost);
 		if (!pServerCertificate)
 			co_return DMibErrorInstance("Could not find and server certificate for this address");
 

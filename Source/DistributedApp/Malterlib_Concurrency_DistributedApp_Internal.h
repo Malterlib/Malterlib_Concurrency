@@ -8,6 +8,11 @@
 
 namespace NMib::NConcurrency
 {
+	// App state stores the pending send window in bytes for each URL scheme.
+	inline constexpr auto &gc_RelocatedCommandLineListenSendWindow = NStr::gc_Str<"RelocatedCommandLineListenSendWindow">.m_Str;
+	// For each scheme, app state records the last listener URL whose socket directory differs from the configured root as text.
+	inline constexpr auto &gc_CommandLineListenOutsideRoot = NStr::gc_Str<"CommandLineListenOutsideRoot">.m_Str;
+
 	struct CDistributedAppActor::CDistributedAppInterfaceClientImplementation : public CDistributedAppInterfaceClient
 	{
 		NConcurrency::TCFuture<void> f_GetAppStartResult() override;

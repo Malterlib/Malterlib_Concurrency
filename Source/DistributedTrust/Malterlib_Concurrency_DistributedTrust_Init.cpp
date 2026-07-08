@@ -108,6 +108,32 @@ namespace NMib::NConcurrency
 			)
 		;
 
+		// Remove the selected addresses before opening any listeners. An old command-line socket address can lack a translation for the current enclave.
+		if (auto fListensToRemove = fg_Move(m_fListensToRemove); fListensToRemove && !ListenConfigs.f_IsEmpty())
+		{
+			// The callback can throw before it returns a future.
+			TCFuture<NContainer::TCVector<CDistributedActorTrustManager_Address>> ListensToRemoveFuture;
+			{
+				auto CaptureScope = co_await (g_CaptureExceptions % "Failed to select saved listeners for removal");
+				ListensToRemoveFuture = fListensToRemove(ListenConfigs);
+			}
+
+			auto ListensToRemove = co_await (fg_Move(ListensToRemoveFuture) % "Failed to select saved listeners for removal");
+			for (auto &Address : ListensToRemove)
+			{
+				// Another instance may already have removed this listener. Ignore a removal error only if the database confirms the address is gone.
+				auto RemoveResult = co_await m_Database(&ICDistributedActorTrustManagerDatabase::f_RemoveListenConfig, Address).f_Wrap();
+				if (!RemoveResult)
+				{
+					auto CurrentListenConfigs = co_await (m_Database(&ICDistributedActorTrustManagerDatabase::f_EnumListenConfigs) % "Failed to enumerate listen configs");
+					if (CurrentListenConfigs.f_FindEqual(Address))
+						co_return DMibErrorInstance(fg_Format("Failed to remove a saved listener: {}", RemoveResult.f_GetExceptionStr()));
+				}
+
+				ListenConfigs.f_Remove(Address);
+			}
+		}
+
 		auto Cleanup = fg_OnScopeExitShared
 			(
 				[this, pDestroyed = m_pDestroyed]

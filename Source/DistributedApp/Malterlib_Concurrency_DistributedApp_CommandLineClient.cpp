@@ -874,12 +874,9 @@ namespace NMib::NConcurrency
 			{
 				TrustDatabase = Internal.m_Settings.m_RootDirectory / ("CommandLineTrustDatabase.{}"_f << Internal.m_Settings.m_AppName);
 
-				// The trust database below is read only once (when the trust manager is constructed),
-				// so on a cold first install we must not read it before the daemon has written its
-				// command line connection ticket. Wait (via file change notifications) for the ticket
-				// to appear; best-effort, so a missing daemon still falls through after the timeout.
-				// A command that fails when the app is not running does not wait: an app that has not
-				// written its ticket yet counts as not running.
+				// The trust manager loads connection addresses at initialization. On first startup, give the daemon time to save its connection
+				// unless the command must fail immediately when the app is absent. Initialization proceeds even if the wait times out.
+				// During a socket move, a client can still load the old address and keep retrying it. A new client picks up the replacement once saved.
 				if (!_bFailIfNotRunning)
 				{
 					bool bAuthenticatedUnix = !Internal.m_Settings.m_bTLSForLocalSockets && NNetwork::fg_IsAuthenticatedUnixSupported();

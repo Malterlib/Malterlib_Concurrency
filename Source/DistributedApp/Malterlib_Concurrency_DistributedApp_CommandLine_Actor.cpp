@@ -183,11 +183,66 @@ namespace NMib::NConcurrency
 		CDistributedActorTrustManager_Address LocalListenAddress;
 		LocalListenAddress.m_URL = fp_GetLocalAddressForTransport(bAuthenticatedUnix);
 
+		CStr Scheme = LocalListenAddress.m_URL.f_GetScheme();
+		// Record the URL when the resolved socket directory differs from the configured root as text.
+		// The record lets startup recognize a listener even if a different spelling of the root changes the directory hash.
+		bool bSocketOutsideRoot
+			= CFile::fs_GetPath(mp_Settings.f_GetLocalSocketFileName(bAuthenticatedUnix ? ELocalSocketFlag::mc_AuthenticatedUnix : ELocalSocketFlag::mc_None, {}))
+			!= mp_Settings.m_RootDirectory
+		;
+
+		// Keep the pending window until the trust database contains the listener. A retry uses the window only if it still needs to add the listener.
+		// Instances sharing the root save the entire state file independently, so one can overwrite another's changes.
+		auto fUpdateStateForSavedListen = [&]() -> bool
+			{
+				auto &StateData = mp_State.m_StateDatabase.m_Data;
+				bool bChanged = false;
+
+				if (auto *pSendWindows = StateData.f_GetMember(gc_RelocatedCommandLineListenSendWindow))
+				{
+					if (!pSendWindows->f_IsObject())
+					{
+						StateData.f_RemoveMember(gc_RelocatedCommandLineListenSendWindow);
+						bChanged = true;
+					}
+					else if (pSendWindows->f_RemoveMember(Scheme))
+					{
+						if (pSendWindows->f_Object().f_IsEmpty())
+							StateData.f_RemoveMember(gc_RelocatedCommandLineListenSendWindow);
+
+						bChanged = true;
+					}
+				}
+
+				if (bSocketOutsideRoot)
+				{
+					CStr Address = LocalListenAddress.m_URL.f_Encode();
+					auto &OutsideRoot = StateData[gc_CommandLineListenOutsideRoot];
+					if (!OutsideRoot.f_IsObject())
+						OutsideRoot = EJsonType_Object;
+
+					auto const *pRecorded = OutsideRoot.f_GetMember(Scheme, EJsonType_String);
+					if (!pRecorded || pRecorded->f_String() != Address)
+					{
+						OutsideRoot[Scheme] = Address;
+						bChanged = true;
+					}
+				}
+
+				return bChanged;
+			}
+		;
+
 		auto CurrentPrimary = co_await mp_State.m_TrustManager(&CDistributedActorTrustManager::f_GetPrimaryListen);
 
 		// Removing a primary listen clears the primary, so equality guarantees the listen exists.
 		if (CurrentPrimary && *CurrentPrimary == LocalListenAddress)
+		{
+			if (fUpdateStateForSavedListen())
+				co_await (mp_State.m_StateDatabase.f_Save() % "Failed to save state database");
+
 			co_return {};
+		}
 
 		// A listen registered under the other transport keeps serving clients that still use it and
 		// is left in place; it only loses the primary role
@@ -199,8 +254,21 @@ namespace NMib::NConcurrency
 		// Listen commands cannot run until trust setup finishes, so the primary stays stable across these suspensions.
 		bool bTakePrimary = !CurrentPrimary || *CurrentPrimary == AlternateListenAddress;
 
+		// Another instance can add the listener after we list the saved addresses. A duplicate can fail this startup, but the next start can reuse the saved listener.
 		if (!Listens.f_FindEqual(LocalListenAddress))
-			co_await mp_State.m_TrustManager(&CDistributedActorTrustManager::f_AddListen, LocalListenAddress, 0);
+		{
+			uint64 SendWindowBytes = 0;
+			if (auto *pSendWindows = mp_State.m_StateDatabase.m_Data.f_GetMember(gc_RelocatedCommandLineListenSendWindow, EJsonType_Object))
+			{
+				if (auto *pSendWindow = pSendWindows->f_GetMember(Scheme, EJsonType_Integer))
+					SendWindowBytes = uint64(pSendWindow->f_Integer());
+			}
+
+			co_await mp_State.m_TrustManager(&CDistributedActorTrustManager::f_AddListen, LocalListenAddress, SendWindowBytes);
+		}
+
+		if (fUpdateStateForSavedListen())
+			co_await (mp_State.m_StateDatabase.f_Save() % "Failed to save state database");
 
 		if (bTakePrimary)
 			co_await mp_State.m_TrustManager(&CDistributedActorTrustManager::f_SetPrimaryListen, LocalListenAddress);

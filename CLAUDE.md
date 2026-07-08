@@ -568,6 +568,9 @@ TCFuture<void> f_Process(CStr _Key)
 
 ## Local Command Sessions
 
+Set `MalterlibDistributedAppLocalSocketPrefix` to place the command-line sockets outside the app root. Read
+`Documentation/LocalSockets.md` before using it or changing the socket paths.
+
 For local command-line control, register for standard input before calling
 `f_RegisterForScreenChange`. Keep a stdin subscription alive while resize notifications
 are needed: Windows delivers resize events through the console input queue. Releasing

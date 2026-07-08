@@ -8,6 +8,11 @@
 
 namespace NMib::NConcurrency
 {
+	// This app state key holds an object mapping URL schemes to pending send windows in bytes from command line listens selected for removal.
+	inline constexpr auto &gc_RelocatedCommandLineListenSendWindow = NStr::gc_Str<"RelocatedCommandLineListenSendWindow">.m_Str;
+	// This app state key holds an object mapping URL schemes to the saved URLs of command line listens whose resolved socket directory differs textually from the configured root path.
+	inline constexpr auto &gc_CommandLineListenOutsideRoot = NStr::gc_Str<"CommandLineListenOutsideRoot">.m_Str;
+
 	struct CDistributedAppActor::CDistributedAppInterfaceClientImplementation : public CDistributedAppInterfaceClient
 	{
 		NConcurrency::TCFuture<void> f_GetAppStartResult() override;

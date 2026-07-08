@@ -365,11 +365,159 @@ namespace NMib::NConcurrency
 	NWeb::NHTTP::CURL CDistributedAppActor::fp_GetLocalAddressForTransport(bool _bAuthenticatedUnix) const
 	{
 		// Include .wsa before the socket-name length check and hashed fallback.
-		return NWeb::NHTTP::CURL
+		auto Flags = _bAuthenticatedUnix ? ELocalSocketFlag::mc_AuthenticatedUnix : ELocalSocketFlag::mc_None;
+		return CDistributedAppActor_Settings::fs_GetLocalSocketURL(fp_GetLocalHostname(Flags), Flags);
+	}
+
+	// The trust manager runs the returned callback before opening saved listens. Only listens with the UNIX(666): host prefix reach the app's filesystem check.
+	CDistributedActorTrustManager::FListensToRemove CDistributedAppActor::fp_GetListensToRemove()
+	{
+		return [LocalAddress = mp_State.m_LocalAddress, bInProcessCommandLineOnly = mp_Settings.m_bInProcessCommandLineOnly, AppActor = TCWeakActor<CDistributedAppActor>(fg_ThisActor(this))]
+			(NContainer::TCMap<CDistributedActorTrustManager_Address, ICDistributedActorTrustManagerDatabase::CListenConfig> const &_ListenConfigs)
+			-> TCFuture<NContainer::TCVector<CDistributedActorTrustManager_Address>>
 			{
-				fg_Format("{}://[{}]/", _bAuthenticatedUnix ? "wsa" : "wss", fp_GetLocalHostname(_bAuthenticatedUnix ? ELocalSocketFlag::mc_AuthenticatedUnix : ELocalSocketFlag::mc_None))
+				NContainer::TCMap<CDistributedActorTrustManager_Address, ICDistributedActorTrustManagerDatabase::CListenConfig> Candidates;
+				for (auto &ListenConfig : _ListenConfigs)
+				{
+					auto &Address = _ListenConfigs.fs_GetKey(ListenConfig);
+					if (Address.m_URL == LocalAddress && !bInProcessCommandLineOnly)
+						continue;
+
+					if (!CDistributedAppActor_Settings::fs_IsLocalSocketHostname(Address.m_URL.f_GetHost()))
+						continue;
+
+					Candidates[Address] = ListenConfig;
+				}
+
+				if (Candidates.f_IsEmpty())
+					return NContainer::TCVector<CDistributedActorTrustManager_Address>();
+
+				auto App = AppActor.f_Lock();
+				if (!App)
+					return DMibErrorInstance("Distributed app destroyed");
+
+				return App.f_Bind<&CDistributedAppActor::fp_FindUnusedLocalListens>(fg_Move(Candidates)).f_Call();
 			}
 		;
+	}
+
+	// Returns addresses from _Candidates that match this root's command line listens at earlier socket paths. In-process-only mode also includes current paths.
+	// Saves one nonzero send window per URL scheme in app state for command line setup to use when adding the replacement.
+	auto CDistributedAppActor::fp_FindUnusedLocalListens(NContainer::TCMap<CDistributedActorTrustManager_Address, ICDistributedActorTrustManagerDatabase::CListenConfig> _Candidates)
+		-> TCFuture<NContainer::TCVector<CDistributedActorTrustManager_Address>>
+	{
+		auto &Internal = *mp_pInternal;
+
+		CDistributedActorTrustManager_Address CurrentAddresses[2];
+		for (bool bAuthenticatedUnix : {false, true})
+		{
+			CurrentAddresses[bAuthenticatedUnix].m_URL = fp_GetLocalAddressForTransport(bAuthenticatedUnix);
+			if (!mp_Settings.m_bInProcessCommandLineOnly)
+				_Candidates.f_Remove(CurrentAddresses[bAuthenticatedUnix]);
+		}
+
+		if (_Candidates.f_IsEmpty())
+			co_return {};
+
+		using CListenConfigs = NContainer::TCMap<CDistributedActorTrustManager_Address, ICDistributedActorTrustManagerDatabase::CListenConfig>;
+
+		struct CUnusedListens
+		{
+			CListenConfigs m_OfRoot;
+			CListenConfigs m_ElsewhereWithSocketName; // These listens match the command line socket name and URL form, but their directories have not been identified as this root's.
+		};
+
+		// Comparing directory identities requires blocking filesystem calls.
+		auto BlockingActorCheckout = fg_BlockingActor();
+		auto [ListensOfRoot, ListensElsewhere] = co_await
+			(
+				g_Dispatch(BlockingActorCheckout) / [Settings = mp_Settings, Candidates = fg_Move(_Candidates)]() -> CUnusedListens
+				{
+					CUnusedListens UnusedListens;
+					for (bool bAuthenticatedUnix : {false, true})
+					{
+						auto Flags = bAuthenticatedUnix ? ELocalSocketFlag::mc_AuthenticatedUnix : ELocalSocketFlag::mc_None;
+						CStr SocketName = CFile::fs_GetFile(Settings.f_GetLocalSocketFileName(Flags, {}));
+
+						for (auto &ListenConfig : Candidates)
+						{
+							auto &Address = Candidates.fs_GetKey(ListenConfig);
+
+							// To keep each other's base listens, instances sharing a root must resolve their base sockets to the same URLs. Startup treats
+							// recognized listens at other URLs as stale. A long enclave name can force a different directory and make live instances remove
+							// each other's base listens.
+							if (Settings.f_IsLocalSocketListenOfRoot(Address.m_URL, Flags))
+								UnusedListens.m_OfRoot[Address] = ListenConfig;
+							else if
+							(
+								CFile::fs_GetFile(Address.m_URL.f_GetHost()) == SocketName
+								&& Address.m_URL == CDistributedAppActor_Settings::fs_GetLocalSocketURL(Address.m_URL.f_GetHost(), Flags)
+							)
+							{
+								UnusedListens.m_ElsewhereWithSocketName[Address] = ListenConfig;
+							}
+						}
+					}
+
+					return UnusedListens;
+				}
+				% "Failed to find local listens left at an earlier socket location"
+			)
+		;
+
+		// For the remaining candidates, a directory hash from another spelling of this root is indistinguishable from a hash of another root.
+		// Remove a candidate only if its URL matches the record for its scheme in app state. If an upgrade changes the root spelling and the previous
+		// version did not record the URL, an unidentified listen remains in place.
+		if (!ListensElsewhere.f_IsEmpty())
+		{
+			if (Internal.m_StateLoad.f_IsValid())
+				co_await fg_Move(Internal.m_StateLoad);
+
+			if (auto const *pOutsideRoot = mp_State.m_StateDatabase.m_Data.f_GetMember(gc_CommandLineListenOutsideRoot, EJsonType_Object))
+			{
+				for (auto &ListenConfig : ListensElsewhere)
+				{
+					auto &Address = ListensElsewhere.fs_GetKey(ListenConfig);
+					auto const *pRecorded = pOutsideRoot->f_GetMember(Address.m_URL.f_GetScheme(), EJsonType_String);
+					if (pRecorded && pRecorded->f_String() == Address.m_URL.f_Encode())
+						ListensOfRoot[Address] = ListenConfig;
+				}
+			}
+		}
+
+		NContainer::TCMap<CStr, uint64> RelocatedSendWindowBytes;
+		NContainer::TCVector<CDistributedActorTrustManager_Address> AddressesToRemove;
+		for (auto &ListenConfig : ListensOfRoot)
+		{
+			auto &Address = ListensOfRoot.fs_GetKey(ListenConfig);
+			if (ListenConfig.m_SendWindowBytes)
+				RelocatedSendWindowBytes[Address.m_URL.f_GetScheme()] = ListenConfig.m_SendWindowBytes;
+
+			AddressesToRemove.f_Insert(Address);
+		}
+
+		if (!RelocatedSendWindowBytes.f_IsEmpty())
+		{
+			// When carrying over a nonzero send window, a state load or save failure stops startup before the trust manager removes any listen.
+			// Keep the pending window in app state because persisting the replacement listen here could make trust initialization try to open it
+			// before its host has a server certificate.
+			if (Internal.m_StateLoad.f_IsValid())
+				co_await fg_Move(Internal.m_StateLoad);
+
+			auto &SendWindows = mp_State.m_StateDatabase.m_Data[gc_RelocatedCommandLineListenSendWindow];
+			if (!SendWindows.f_IsObject())
+				SendWindows = EJsonType_Object;
+
+			for (auto &SendWindowBytes : RelocatedSendWindowBytes)
+				SendWindows[RelocatedSendWindowBytes.fs_GetKey(SendWindowBytes)] = int64(SendWindowBytes);
+
+			co_await (mp_State.m_StateDatabase.f_Save() % "Failed to save the send window of a relocated command line listen");
+		}
+
+		for (auto &Address : AddressesToRemove)
+			DMibLogWithCategory(Mib/Concurrency/App, Info, "Removing local listen '{}' left at an earlier socket location", Address.m_URL.f_Encode());
+
+		co_return fg_Move(AddressesToRemove);
 	}
 
 	NContainer::TCMap<NStr::CStr, NStr::CStr> CDistributedAppActor::fp_GetTranslateHostnames() const
@@ -477,8 +625,12 @@ namespace NMib::NConcurrency
 
 		// The .wsa suffix can change the fallback directory; scan both transports.
 		NContainer::TCVector<NStr::CStr> WildcardPaths;
-		WildcardPaths.f_Insert(mp_Settings.f_GetLocalSocketWildcard(ELocalSocketFlag::mc_EnclaveSpecific));
-		WildcardPaths.f_Insert(mp_Settings.f_GetLocalSocketWildcard(ELocalSocketFlag::mc_EnclaveSpecific | ELocalSocketFlag::mc_AuthenticatedUnix));
+		NContainer::TCVector<NStr::CStr> StagedWildcardPaths;
+		for (auto Flags : {ELocalSocketFlag::mc_EnclaveSpecific, ELocalSocketFlag::mc_EnclaveSpecific | ELocalSocketFlag::mc_AuthenticatedUnix})
+		{
+			WildcardPaths.f_Insert(mp_Settings.f_GetLocalSocketWildcard(Flags));
+			StagedWildcardPaths.f_Insert(mp_Settings.f_GetStagedLocalSocketWildcard(Flags));
+		}
 
 		NContainer::TCSet<NStr::CStr> OwnSocketPaths;
 		auto fExcludeSocket = [&OwnSocketPaths](CStr const &_Path)
@@ -497,7 +649,7 @@ namespace NMib::NConcurrency
 		fExcludeSocket(BaseSettings.f_GetLocalSocketFileName(ELocalSocketFlag::mc_AuthenticatedUnix, NStr::CStr()));
 
 		(
-			g_Dispatch(BlockingActor) / [WildcardPaths = fg_Move(WildcardPaths), OwnSocketPaths = fg_Move(OwnSocketPaths)]
+			g_Dispatch(BlockingActor) / [WildcardPaths = fg_Move(WildcardPaths), StagedWildcardPaths = fg_Move(StagedWildcardPaths), OwnSocketPaths = fg_Move(OwnSocketPaths)]
 			{
 				try
 				{
@@ -510,9 +662,10 @@ namespace NMib::NConcurrency
 							if (!Files.f_FindEqual(File))
 								Files.f_Insert(File);
 						}
+					}
 
-						// A staged path keeps the start of the file name, see fg_GetStagedUnixSocketPath
-						CStr StagedWildcardPath = WildcardPath.f_Extract(0, WildcardPath.f_FindChar('*')) + "*~*";
+					for (auto &StagedWildcardPath : StagedWildcardPaths)
+					{
 						for (auto &File : CFile::fs_FindFiles(StagedWildcardPath, EFileAttrib_File))
 						{
 							if (NSys::NNetwork::fg_IsStagedUnixSocketPath(File) && !StagedFiles.f_FindEqual(File))
@@ -623,7 +776,13 @@ namespace NMib::NConcurrency
 
 		DMibLogWithCategory(Mib/Concurrency/App, Debug, "Loading config file and state");
 
-		fp_CleanupEnclaveSockets();
+		// When a prefix is set and command line sockets are enabled, validate the selected socket directories, including /tmp fallbacks,
+		// before the enclave sweep deletes files there. On POSIX, create missing directories with owner-only mode and grant group and other
+		// users search permission after checking each directory's type and owner, before trust initialization reopens saved listens.
+		// A listener would otherwise create a missing directory with owner-only permissions.
+		bool bPrepareSocketDirectories = !mp_Settings.m_bInProcessCommandLineOnly && !mp_Settings.f_GetLocalSocketPrefixDirectory().f_IsEmpty();
+		if (!bPrepareSocketDirectories)
+			fp_CleanupEnclaveSockets();
 #ifdef DPlatformFamily_Windows
 		fp_CleanupOldExecutables();
 #endif
@@ -644,7 +803,29 @@ namespace NMib::NConcurrency
 			)
 		;
 
-		// Config must be loaded before trust initialization. State is first read by command-line setup, so await it at the end.
+		if (bPrepareSocketDirectories)
+		{
+			NContainer::TCSet<NStr::CStr> Directories;
+			for (auto Flags : {ELocalSocketFlag::mc_None, ELocalSocketFlag::mc_AuthenticatedUnix})
+				Directories.f_Insert(CFile::fs_GetPath(mp_Settings.f_GetLocalSocketFileName(Flags, mp_Settings.m_Enclave)));
+
+			auto BlockingActorCheckout = fg_BlockingActor();
+			co_await
+				(
+					g_Dispatch(BlockingActorCheckout)
+					/ [Directories = fg_Move(Directories)]
+					{
+						for (auto &Directory : Directories)
+							CDistributedAppActor_Settings::fs_PrepareLocalSocketDirectory(Directory);
+					}
+					% "Failed to prepare the local socket directory"
+				)
+			;
+
+			fp_CleanupEnclaveSockets();
+		}
+
+		// A config load failure must stop startup before trust initialization changes the trust database.
 		co_await fg_Move(Internal.m_ConfigLoad);
 
 		DMibLogWithCategory(Mib/Concurrency/App, Debug, "Initializing trust manager");
@@ -698,6 +879,7 @@ namespace NMib::NConcurrency
 			Options.m_FriendlyName = mp_Settings.f_GetCompositeFriendlyName(co_await fg_GetLocalHostIdentity());
 		Options.m_Enclave = mp_Settings.m_Enclave;
 		Options.m_TranslateHostnames = fp_GetTranslateHostnames();
+		Options.m_fListensToRemove = fp_GetListensToRemove();
 		Options.m_InitialConnectionTimeout = InitialConnectionTimeout;
 		Options.m_bWaitForConnectionsDuringInit = mp_Settings.m_bWaitForRemotes;
 		Options.m_DefaultConnectionConcurrency = DefaultConcurrency;
@@ -720,7 +902,9 @@ namespace NMib::NConcurrency
 		mp_State.m_DistributionManager = fg_Move(DistributionManager);
 		mp_State.m_HostID = fg_Move(HostID);
 
-		co_await fg_Move(Internal.m_StateLoad);
+		// Command line setup needs the loaded state. The listen removal callback may have already consumed the state load future.
+		if (Internal.m_StateLoad.f_IsValid())
+			co_await fg_Move(Internal.m_StateLoad);
 
 		co_return {};
 	}

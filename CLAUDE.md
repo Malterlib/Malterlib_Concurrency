@@ -518,14 +518,15 @@ auto Functor = g_ActorFunctor
 ```cpp
 // Ensure an actor is destroyed even if the coroutine exits early
 TCActor<CFileTransferSend> Upload = fg_ConstructActor<CFileTransferSend>(_Path);
-co_await fg_AsyncDestroy(Upload); // Schedule destruction when co-routine goes out of scope
+auto DestroyUpload = co_await fg_AsyncDestroy(Upload);
 
-// Destroy by value (functor/lambda) after use
-co_await fg_AsyncDestroy
+// The caller's AsyncResult may go out of scope while cleanup is suspended.
+auto DestroyResult = co_await fg_AsyncDestroy
 	(
-		[&AsyncResult]() -> TCFuture<void>
+		[&]() -> TCFuture<void>
 		{
-			co_await fg_Move(AsyncResult).f_Destroy();
+			auto ToDestroy = fg_Move(AsyncResult);
+			co_await fg_Move(ToDestroy).f_Destroy();
 			co_return {};
 		}
 	)
@@ -555,7 +556,13 @@ TCFuture<void> f_Process(CStr _Key)
 ```
 
 - Use the `fg_AsyncDestroy` helper instead of manual `g_OnScopeExit` plumbing when an actor/functor needs structured teardown.
-- Schedule the helper before the first suspension and capture by reference only while the cleanup body stays before its first real suspension. `co_await ECoroutineFlag_CaptureExceptions` does not suspend, so captured references are still safe across that await. After the first actual suspension point of the cleanup function the references WILL be invalid, so copy or move anything needed into locals before that point.
+- Store the result of `co_await fg_AsyncDestroy(...)` in a local variable. When the variable goes out of scope,
+  its destructor starts cleanup and registers the resulting future with the coroutine. Discarding the result starts
+  cleanup at the end of the statement. Keep the variable in the coroutine that awaited the helper and declare it
+  after the objects it references.
+- A cleanup coroutine can outlive the caller's local variables. Before cleanup first suspends, copy or move any
+  values it will still need from those variables into its own locals. `co_await ECoroutineFlag_CaptureExceptions`
+  does not suspend.
 - These helpers schedule destruction on the owning actor.
 - An actor destroys a dispatched function and its captures after the function's result has resumed the caller. When the
   captures must be gone before the coroutine returns, as a copy of something the caller destroys afterwards, use `auto

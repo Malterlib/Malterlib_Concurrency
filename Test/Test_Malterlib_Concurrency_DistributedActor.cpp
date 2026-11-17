@@ -2638,7 +2638,7 @@ void CDistributedActor_Tests::fp_BasicTests(NStr::CStr const &_Address)
 	CActorDistributionCryptographySettings ServerCryptography{ServerHostID};
 	ServerCryptography.f_GenerateNewCert(fg_CreateVector<CStr>(_Address), CDistributedActorTestKeySettings{});
 
-	NWeb::NHTTP::CURL ConnectAddress;
+	NWeb::NHTTP::CUrl ConnectAddress;
 
 	if (_Address == "localhost")
 	{
@@ -2833,7 +2833,7 @@ void CDistributedActor_Tests::fp_LegacyRootTests()
 		NCryptography::CCertificate::fs_SignClientCertificate(RootCryptography.m_PublicCertificate, RootCryptography.m_PrivateKey, CertificateRequest, ListenCertificate, SignOptions);
 	}
 
-	NWeb::NHTTP::CURL ConnectAddress;
+	NWeb::NHTTP::CUrl ConnectAddress;
 	ConnectAddress = fg_Format("wss://{}:31395/", "localhost");
 
 	CActorDistributionListenSettings ListenSettings{fg_CreateVector(ConnectAddress)};

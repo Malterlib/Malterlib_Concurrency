@@ -17,7 +17,8 @@ Property.CMakeOutputPath_cppcoro: string = `@('.'->MakeAbsolute())`->MakeAbsolut
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "cppcoro_cppcoro"
-	Target.BaseFileName "cppcoro"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcppcoro"
 	%Group "include"
 	{
 		%Group "cppcoro"

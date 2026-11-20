@@ -654,7 +654,29 @@ m_Value = Result;
 
 ### Error Handling with Coroutines
 
+If an exception escapes a `TCFuture` coroutine without a matching capture, the process can terminate.
+Return errors with `co_return DMibErrorInstance(...)` or let a failed `co_await` propagate its error.
+
+To capture exceptions throughout the coroutine, start it with `co_await ECoroutineFlag_CaptureExceptions;`.
+Use `ECoroutineFlag_CaptureMalterlibExceptions` instead if only Malterlib exceptions should become error results.
+
+Without capture, the following call can terminate the process if `f_ToString` throws.
+
 ```cpp
+CStr ExtraInfo = Version.m_ExtraInfo.f_ToString(nullptr);
+```
+
+To capture exceptions just for that call, keep a capture scope alive around it. If `f_ToString` throws,
+the caller receives an error. The `%` expression adds context to exceptions derived from `CExceptionBase`
+and passes other exceptions through unchanged.
+
+```cpp
+CStr ExtraInfo;
+{
+	auto CaptureScope = co_await (g_CaptureExceptions % "Error encoding extra info");
+	ExtraInfo = Version.m_ExtraInfo.f_ToString(nullptr);
+}
+
 // INCORRECT: co_await in catch block (compilation error)
 try
 {
@@ -747,6 +769,7 @@ MalterlibConcurrency_DebugSubscriptions true    // Subscription logging
 9. **Deadlocks**: Avoid circular actor dependencies
 10. **co_await in catch blocks**: Cannot use `co_await` in catch handlers - use `g_CaptureExceptions` instead
 11. **Exception message operator precedence**: When using `% "message"` with `co_await`, parenthesize properly: `co_await ((...) % "message")`
+12. **Uncaught exceptions** can terminate the process. Use a matching capture scope or coroutine flag around code that can throw.
 
 ## Advanced Features
 

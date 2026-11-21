@@ -15,12 +15,18 @@ namespace NMib::NConcurrency
 	using namespace NCommandLine;
 	using namespace NException;
 
+	// The optional _fHandleRequest receives _Request from the app and returns the reply in its future. It runs on the actor that registers
+	// the command in the command line process. That actor serializes handler calls between suspensions.
+	// The handler receives the parameters as parsed by the command line client. App-side validation works on a separate copy. The handler can use
+	// _pRunLoop for work that must run on the command line client thread, which waits on that run loop. Return errors in the future.
+	// An uncaptured exception escaping the handler terminates the client process.
 	template <typename t_CCommandLineSpecification>
 	auto CCommandLineSpecificationDistributedAppCustomization::TCSection<t_CCommandLineSpecification>::CSection::f_RegisterCommand
 		(
 			NEncoding::CEJsonOrdered &&_CommandDescription
 			, NFunction::TCFunctionMovable<TCFuture<uint32> (NEncoding::CEJsonSorted &&_Params, NStorage::TCSharedPointer<CCommandLineControl> &&_pCommandLine)> &&_fRunCommand
 			, EDistributedAppCommandFlag _Flags
+			, FCommandLineRequestHandler &&_fHandleRequest
 		)
 		-> typename t_CCommandLineSpecification::CCommand
 	{
@@ -29,6 +35,8 @@ namespace NMib::NConcurrency
 		auto &Internal = *(this->mp_pInternal);
 		auto *pCommand = Internal.f_RegisterCommand(Section, fg_Move(_CommandDescription));
 		pCommand->m_pActorRunCommand = fg_Construct(g_ActorFunctor / fg_Move(_fRunCommand));
+		if (_fHandleRequest)
+			pCommand->m_pHandleRequest = fg_Construct(g_ActorFunctor / fg_Move(_fHandleRequest));
 		pCommand->m_Flags = _Flags;
 		return typename t_CCommandLineSpecification::CCommand(this->mp_pInternal, pCommand);
 	}
@@ -57,6 +65,7 @@ namespace NMib::NConcurrency
 			NEncoding::CEJsonOrdered &&_CommandDescription
 			, NFunction::TCFunctionMovable<TCFuture<uint32> (NEncoding::CEJsonSorted &&_Params, NStorage::TCSharedPointer<CCommandLineControl> &&_pCommandLine)> &&_fRunCommand
 			, EDistributedAppCommandFlag _Flags
+			, FCommandLineRequestHandler &&_fHandleRequest
 		)
 		-> TCCommandLineSpecification<CCommandLineSpecificationDistributedAppCustomization>::CCommand
 	;

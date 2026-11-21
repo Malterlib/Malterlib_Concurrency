@@ -47,6 +47,17 @@ namespace NMib::NConcurrency
 		bool m_bClipboardSupported = false;
 	};
 
+	using FCommandLineRequestHandler = NFunction::TCFunctionMovable
+		<
+			TCFuture<NEncoding::CEJsonSorted> (NEncoding::CEJsonSorted _Params, NEncoding::CEJsonSorted _Request, NStorage::TCSharedPointer<CRunLoop> _pRunLoop)
+		>
+	;
+	using FCommandLineRequestHandlerActorFunctor = TCActorFunctor
+		<
+			TCFuture<NEncoding::CEJsonSorted> (NEncoding::CEJsonSorted _Params, NEncoding::CEJsonSorted _Request, NStorage::TCSharedPointer<CRunLoop> _pRunLoop)
+		>
+	;
+
 	struct ICCommandLineControl : public CActor
 	{
 		enum EProtocolVersion : uint32
@@ -56,8 +67,9 @@ namespace NMib::NConcurrency
 			, EProtocolVersion_SupportScreenChange = 0x108
 			, EProtocolVersion_SupportClipboard    = 0x109
 			, EProtocolVersion_SupportStdErrBinary = 0x10A
+			, EProtocolVersion_SupportRequest      = 0x10B
 
-			, EProtocolVersion_Current = 0x10A
+			, EProtocolVersion_Current = 0x10B
 		};
 
 		struct CU2FAuthenticate
@@ -150,6 +162,8 @@ namespace NMib::NConcurrency
 
 		virtual NConcurrency::TCFuture<CU2FRegister::CResult> f_U2F_Register(CU2FRegister _Register) = 0;
 		virtual NConcurrency::TCFuture<CU2FAuthenticate::CResult> f_U2F_Authenticate(CU2FAuthenticate _Authenticate) = 0;
+
+		virtual NConcurrency::TCFuture<NEncoding::CEJsonSorted> f_Request(NEncoding::CEJsonSorted _Request) = 0;
 	};
 
 	struct CCommandLineControl
@@ -165,6 +179,9 @@ namespace NMib::NConcurrency
 
 		NConcurrency::TCFuture<ICCommandLineControl::CU2FRegister::CResult> f_U2F_Register(ICCommandLineControl::CU2FRegister &&_Register);
 		NConcurrency::TCFuture<ICCommandLineControl::CU2FAuthenticate::CResult> f_U2F_Authenticate(ICCommandLineControl::CU2FAuthenticate &&_Authenticate);
+
+		bool f_SupportsRequest() const;
+		NConcurrency::TCFuture<NEncoding::CEJsonSorted> f_Request(NEncoding::CEJsonSorted &&_Request) const;
 
 		void operator += (ch8 const *_pStdOut) const;
 		void operator %= (ch8 const *_pStdErr) const;
@@ -266,6 +283,7 @@ namespace NMib::NConcurrency
 						NEncoding::CEJsonOrdered &&_CommandDescription
 						, NFunction::TCFunctionMovable<TCFuture<uint32> (NEncoding::CEJsonSorted &&_Params, NStorage::TCSharedPointer<CCommandLineControl> &&_pCommandLine)> &&_fRunCommand
 						, EDistributedAppCommandFlag _Flags = EDistributedAppCommandFlag_None
+						, FCommandLineRequestHandler &&_fHandleRequest = nullptr
 					)
 					-> typename t_CCommandLineSpecification::CCommand
 				;
@@ -290,6 +308,7 @@ namespace NMib::NConcurrency
 				NStorage::TCSharedPointer<TCActorFunctor<TCFuture<uint32> (NEncoding::CEJsonSorted _Parameters, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine)>>
 					m_pActorRunCommand
 				;
+				NStorage::TCSharedPointer<FCommandLineRequestHandlerActorFunctor> m_pHandleRequest;
 				EDistributedAppCommandFlag m_Flags = EDistributedAppCommandFlag_None;
 			};
 		};
@@ -303,6 +322,7 @@ namespace NMib::NConcurrency
 			NEncoding::CEJsonOrdered &&_CommandDescription
 			, NFunction::TCFunctionMovable<TCFuture<uint32> (NEncoding::CEJsonSorted &&_Params, NStorage::TCSharedPointer<CCommandLineControl> &&_pCommandLine)> &&_fRunCommand
 			, EDistributedAppCommandFlag _Flags
+			, FCommandLineRequestHandler &&_fHandleRequest
 		)
 		-> NCommandLine::TCCommandLineSpecification<CCommandLineSpecificationDistributedAppCustomization>::CCommand
 	;

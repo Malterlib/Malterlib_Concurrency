@@ -537,7 +537,7 @@ TCFuture<void> f_Process(CStr _Key)
 {
 	CValue *pValue = nullptr;
 
-	co_await fg_OnResume
+	auto OnResume = co_await fg_OnResume
 		(
 			[&]() -> CExceptionPointer
 			{
@@ -571,7 +571,18 @@ TCFuture<void> f_Process(CStr _Key)
   checkout only after that call. It covers what the coroutine dispatched and awaited, not a dispatched coroutine that
   moves on to another actor. Sham actors, as `fg_ThisConcurrentActor()`, pick a real actor for each call and direct call
   actors run calls on the caller's thread, so they are refused.
-- Pair `fg_OnResume` with any pointer captures when the coroutine is going to suspend before dereferencing actor-owned data. While the coroutine is cancelled if the actor dies, other actor calls can mutate or erase those structures during the suspension, so re-validation on resume avoids stale references.
+- Use `fg_OnResume` to check a condition that can change while a coroutine is suspended. For example, another actor
+  call can erase an entry, so look up the entry again before using a pointer to it.
+- `co_await fg_OnResume(...)` runs the check immediately. Keep the returned scope in a local variable to repeat the
+  check whenever the coroutine resumes. Discarding the scope leaves only the initial check.
+- The check runs synchronously and must never throw. The framework calls it from a `noexcept` function on resume.
+  Return a null `CExceptionPointer` to continue or an exception to end execution. For a coroutine returning
+  `TCFuture<T>`, the check can also return a `TCAsyncResult<T>`. An unset result lets execution continue. A set
+  result ends execution. The caller receives the check's value or error after registered asynchronous cleanup.
+  A cleanup error replaces a value or is combined with the check's error.
+- When a check ends the coroutine on resume, the coroutine skips everything after the suspended `co_await`, including
+  code outside the check's scope. Put cleanup that must run even on an initial failure in an `fg_AsyncDestroy` guard
+  before the first check. End the check's scope before any later awaits that should run without it.
 
 ## Local Command Sessions
 

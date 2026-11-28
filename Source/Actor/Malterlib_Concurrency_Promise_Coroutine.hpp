@@ -394,7 +394,10 @@ namespace NMib::NConcurrency::NPrivate
 
 		auto &PromiseData = *pPromiseData;
 
-		if (PromiseData.m_RefCount.f_IsLastPromiseReference() && PromiseData.m_AfterSuspend.m_bPendingResult && !PromiseData.m_AfterSuspend.m_bCoroutineValid)
+		if (!PromiseData.m_RefCount.f_PromiseDecreaseUnlessLast())
+			return;
+
+		if (PromiseData.m_AfterSuspend.m_bPendingResult && !PromiseData.m_AfterSuspend.m_bCoroutineValid)
 		{
 			PromiseData.m_AfterSuspend.m_bPendingResult = false;
 			PromiseData.f_OnResult();

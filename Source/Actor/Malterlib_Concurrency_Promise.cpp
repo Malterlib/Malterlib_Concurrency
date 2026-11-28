@@ -552,10 +552,27 @@ namespace NMib::NConcurrency::NPrivate
 		return false;
 	}
 
-	inline_always_lto bool CPromiseDataBaseRefCount::f_IsLastPromiseReference()
+	// Releases a promise reference unless it is the last, and returns whether it is: the last one still holds the data, to report
+	// its result before it releases it with f_PromiseDecrease. References released at the same time on several threads thus leave
+	// exactly one of them last, where a check of the count before the release can leave none.
+	inline_always_lto bool CPromiseDataBaseRefCount::f_PromiseDecreaseUnlessLast()
 	{
-		// A future cannot be converted into a promise, so this should be safe
-		return (m_RefCount.f_Load(NAtomic::gc_MemoryOrder_Acquire) & mc_PromiseMask) == 0;
+		auto Value = m_RefCount.f_Load(NAtomic::gc_MemoryOrder_Relaxed);
+		while (true)
+		{
+			if ((Value & mc_PromiseMask) == 0)
+			{
+#ifdef DMibSanitizerEnabled_Thread
+				m_RefCount.f_Load(NAtomic::gc_MemoryOrder_Acquire);
+#else
+				NAtomic::fg_MemoryFence(NAtomic::gc_MemoryOrder_Acquire);
+#endif
+				return true;
+			}
+
+			if (m_RefCount.f_CompareExchangeWeak(Value, Value - 1, NAtomic::gc_MemoryOrder_Release, NAtomic::gc_MemoryOrder_Relaxed))
+				return false;
+		}
 	}
 
 	inline_always_lto bool CPromiseDataBaseRefCount::f_PromiseDecrease()

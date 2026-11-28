@@ -478,6 +478,9 @@ namespace NMib::NConcurrency
 			using CReportLocalFuture = TCReportLocalFuture<CContainedActor, CReturn, CBoundFunctor>;
 
 			using CFunctorReturn = typename CFunctionTraits::CReturn;
+
+			// The direct call allocates the frame and future together on the caller's thread. The actor pointer can be null or refer
+			// to an actor being destroyed. UBSan checks the pointer at the member call, before the actor can resume the coroutine.
 			if constexpr
 			(
 				(tf_VirtualCall == EVirtualCall::mc_NotVirtual || !c_bIsMemberPointer)

@@ -388,8 +388,10 @@ namespace NMib::NConcurrency
 		if (!pData)
 			return;
 
-		if (pData->m_RefCount.f_IsLastPromiseReference())
-			pData->f_ReportNothingSet();
+		if (!pData->m_RefCount.f_PromiseDecreaseUnlessLast())
+			return;
+
+		pData->f_ReportNothingSet();
 
 		if (pData->m_RefCount.f_PromiseDecrease())
 			fg_DeleteObject(NMemory::CDefaultAllocator(), pData);

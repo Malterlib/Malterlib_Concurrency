@@ -581,7 +581,7 @@ namespace NMib::NConcurrency::NPrivate
 		void f_FutureToPromise();
 		void f_IncreaseFuture();
 		bool f_DecreaseFuture();
-		bool f_IsLastPromiseReference();
+		bool f_PromiseDecreaseUnlessLast();
 		bool f_PromiseDecrease();
 
 #if DMibConfig_RefCountDebugging

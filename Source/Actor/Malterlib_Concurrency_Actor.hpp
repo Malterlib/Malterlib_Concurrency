@@ -478,6 +478,10 @@ namespace NMib::NConcurrency
 			using CReportLocalFuture = TCReportLocalFuture<CContainedActor, CReturn, CBoundFunctor>;
 
 			using CFunctorReturn = typename CFunctionTraits::CReturn;
+
+			// A direct coroutine call makes the coroutine frame, which shares its allocation with the future, by calling the member on
+			// the caller's thread through an actor pointer that can be null or about to be destroyed. Nothing touches the actor until
+			// its queue resumes the frame on it, but the undefined behavior sanitizer reports the call, so its builds queue the call.
 			if constexpr
 			(
 				(tf_VirtualCall == EVirtualCall::mc_NotVirtual || !c_bIsMemberPointer)

@@ -489,8 +489,15 @@ namespace NMib::NConcurrency
 					{
 						Actor.f_GetRealActor()->f_QueueProcess
 							(
-								[Actor, KeepAlive = fg_Move(KeepAlive), Result = fg_Move(_Result)](CConcurrencyThreadLocal &_ThreadLocal) mutable
+								g_OnScopeExit / [Actor, KeepAlive = fg_Move(KeepAlive), Result = fg_Move(_Result)](auto && ...p_Params) mutable
 								{
+									if (!KeepAlive.f_HasValidCoroutine())
+										return;
+
+									// Destroy the frame even if the queue drops this call. A caller holding the future keeps the promise data alive.
+									// Use the original actor's scope even when a delegate target owns the queue.
+									CCurrentlyProcessingActorScope ProcessingScope(fg_ConcurrencyThreadLocal(), Actor);
+
 									auto Handle = KeepAlive.template f_Coroutine<CFutureCoroutineContext>();
 
 									if (!Result)

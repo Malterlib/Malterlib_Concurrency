@@ -1956,8 +1956,10 @@ namespace NMib::NConcurrency::NTest
 			TCFuture<void> fp_Destroy() override;
 		};
 
+		static TCFuture<void> fsp_TestFinalSuspensionAfterDestroy(TCActor<> _Owner, TCActor<> _ToDestroy);
+
 		static auto fsp_GatedCapture(TCSharedPointer<CGateTestState> const &_pTestState);
-		static TCFuture<void> fsp_ExpectResultAfterRelease(TCSharedPointer<CGateTestState> _pTestState, TCFuture<void> _Work);
+		static TCFuture<void> fsp_ExpectResultAfterRelease(TCSharedPointer<CGateTestState> _pTestState, TCFuture<void> _Work, TCActor<> _ToDestroy = {});
 
 		TCFuture<void> fp_BlockOnAllThreads();
 
@@ -2015,8 +2017,9 @@ namespace NMib::NConcurrency::NTest
 		;
 	}
 
-	// The return signal comes before cleanup finishes. The result must wait for the gate to open.
-	TCFuture<void> CCoroutines_Tests::fsp_ExpectResultAfterRelease(TCSharedPointer<CGateTestState> _pTestState, TCFuture<void> _Work)
+	// The result must wait for the gate even if _ToDestroy is destroyed first. Keep _Work alive like an awaiting caller, so dropping
+	// the queued call alone cannot free the promise data and destroy the frame.
+	TCFuture<void> CCoroutines_Tests::fsp_ExpectResultAfterRelease(TCSharedPointer<CGateTestState> _pTestState, TCFuture<void> _Work, TCActor<> _ToDestroy)
 	{
 		TCPromiseFuturePair<void> Observed;
 		_Work.f_OnResultSet
@@ -2030,6 +2033,8 @@ namespace NMib::NConcurrency::NTest
 		;
 
 		co_await fg_Move(_pTestState->m_Returned.m_Future).f_Timeout(g_Timeout, "The coroutine didn't return");
+		if (!_ToDestroy.f_IsEmpty())
+			co_await fg_Move(_ToDestroy).f_Destroy().f_Timeout(g_Timeout, "The actor wasn't destroyed");
 		DMibExpect(_Work.f_IsSet(), ==, false);
 
 		_pTestState->m_Release.f_Signal();
@@ -2038,6 +2043,39 @@ namespace NMib::NConcurrency::NTest
 		DMibExpect(_pTestState->m_bReleaseTimedOut.f_Load(), ==, false);
 		DMibExpect(_pTestState->m_bReleasedAtResult.f_Load(), ==, true);
 		DMibExpect(!!Result, ==, true);
+
+		co_return {};
+	}
+
+	// Cleanup finishes on a separate actor. _ToDestroy can be either _Owner or the actor it delegates to.
+	TCFuture<void> CCoroutines_Tests::fsp_TestFinalSuspensionAfterDestroy(TCActor<> _Owner, TCActor<> _ToDestroy)
+	{
+		TCSharedPointer<CGateTestState> pTestState = fg_Construct();
+		auto TargetCheckout = fg_BlockingActor();
+		TCActor<CBlockingActor> Target = TargetCheckout.f_Actor();
+
+		TCFuture<void> Work = g_Dispatch(_Owner) / [pTestState, Target]() -> TCFuture<void>
+			{
+				auto AsyncDestroy = co_await fg_AsyncDestroyByValue
+					(
+						[pTestState, Target]() -> TCFuture<void>
+						{
+							return g_Dispatch(Target) / [pTestState]
+								{
+									pTestState->f_WaitForRelease();
+								}
+							;
+						}
+					)
+				;
+
+				pTestState->m_Returned.m_Promise.f_SetResult();
+
+				co_return {};
+			}
+		;
+
+		co_await fsp_ExpectResultAfterRelease(pTestState, fg_Move(Work), fg_Move(_ToDestroy));
 
 		co_return {};
 	}
@@ -3465,6 +3503,57 @@ namespace NMib::NConcurrency::NTest
 				;
 
 				DMibExpect(!!Result, ==, true);
+
+				co_return {};
+			};
+			DMibTestCategory("Owner Destroyed In Final Suspension") -> TCFuture<void>
+			{
+				TCActor<> Owner = fg_ConstructActor<CActor>();
+				co_await fsp_TestFinalSuspensionAfterDestroy(Owner, Owner);
+
+				co_return {};
+			};
+			DMibTestCategory("Delegated Owner Destroyed In Final Suspension") -> TCFuture<void>
+			{
+				TCActor<CActor> Parent = fg_Construct();
+				TCActor<CTestDestroyDelegatedActor> Owner{fg_Construct(), Parent};
+				co_await fsp_TestFinalSuspensionAfterDestroy(Owner, Owner);
+
+				co_return {};
+			};
+			DMibTestCategory("Parent Of Delegated Owner Destroyed In Final Suspension") -> TCFuture<void>
+			{
+				TCActor<CActor> Parent = fg_Construct();
+				TCActor<CTestDestroyDelegatedActor> Owner{fg_Construct(), Parent};
+				co_await fsp_TestFinalSuspensionAfterDestroy(Owner, Parent);
+
+				co_return {};
+			};
+			DMibTestCategory("Synchronize On Exit Checkout Owner Destroyed") -> TCFuture<void>
+			{
+				// The owner's destruction must leave the checkout's wait in place. The result arrives after the capture is gone.
+				TCSharedPointer<CGateTestState> pTestState = fg_Construct();
+				TCActor<> Owner = fg_ConstructActor<CActor>();
+
+				TCFuture<void> Work = g_Dispatch(Owner) / [pTestState]() -> TCFuture<void>
+					{
+						auto Checkout = fg_BlockingActor();
+						auto Synchronize = co_await fg_SynchronizeOnExit(Checkout);
+
+						co_await
+							(
+								g_Dispatch(Checkout) / [Capture = fsp_GatedCapture(pTestState)]
+								{
+								}
+							)
+						;
+						pTestState->m_Returned.m_Promise.f_SetResult();
+
+						co_return {};
+					}
+				;
+
+				co_await fsp_ExpectResultAfterRelease(pTestState, fg_Move(Work), fg_Move(Owner));
 
 				co_return {};
 			};

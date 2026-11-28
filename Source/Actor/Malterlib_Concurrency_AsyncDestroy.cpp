@@ -3,6 +3,7 @@
 
 #include "Malterlib_Concurrency_AsyncDestroy.h"
 
+#include <Mib/Concurrency/ConcurrencyManager>
 #include <Mib/Concurrency/LogError>
 
 namespace NMib::NConcurrency
@@ -74,6 +75,32 @@ namespace NMib::NConcurrency
 
 	namespace NPrivate
 	{
+		TCFuture<void> fg_SynchronizeWithActor(TCActor<> const &_Actor)
+		{
+			if (_Actor.f_IsEmpty())
+				return g_Void;
+
+			DMibFastCheck(fg_GetActorInternal(_Actor)->f_RunsCallsOneAtATime());
+
+			auto *pRealActor = _Actor.f_GetRealActor();
+			DMibFastCheck(pRealActor->f_RunsCallsOneAtATime());
+
+			TCPromiseFuturePair<void> Promise;
+
+			// Queue on the real actor so the entry follows ordinary calls. The scope guard resolves the promise if the entry runs or
+			// is dropped during destruction. It holds _Actor because the queue refers to delegated actors weakly.
+			pRealActor->f_QueueProcess
+				(
+					g_OnScopeExit / [Actor = _Actor, Promise = fg_Move(Promise.m_Promise)](auto && ...p_Params) mutable
+					{
+						Promise.f_SetResult();
+					}
+				)
+			;
+
+			return fg_Move(Promise.m_Future);
+		}
+
 		void fg_AsyncDestroyLogErrorHelper(CAsyncResult const &_Result)
 		{
 			_Result > fg_LogError("Mib/Concurrency", "Failed to async destroy");

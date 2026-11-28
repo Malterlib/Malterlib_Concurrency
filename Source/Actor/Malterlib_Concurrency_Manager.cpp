@@ -4,6 +4,7 @@
 #include <Mib/Core/Core>
 #include <Mib/Concurrency/ConcurrencyManager>
 #include <Mib/Concurrency/LogError>
+#include <Mib/Concurrency/AsyncDestroy>
 
 #include "Malterlib_Concurrency_ArenaGC.h"
 
@@ -2340,6 +2341,25 @@ namespace NMib::NConcurrency
 	bool CBlockingActorCheckout::f_IsValid() const
 	{
 		return !!mp_pBlockingActorStorage;
+	}
+
+	// The result handler retains the checkout until the blocking actor finishes earlier calls and destroys their captures.
+	// The checkout stays held if the caller goes away during the wait.
+	TCFuture<void> CBlockingActorCheckout::f_SynchronizeAndRelease() &&
+	{
+		if (!f_IsValid())
+			return g_Void;
+
+		TCPromiseFuturePair<void> Promise;
+		auto Synchronize = NPrivate::fg_SynchronizeWithActor(f_Actor());
+		fg_Move(Synchronize) > g_DirectResult / [Checkout = fg_Move(*this), Promise = fg_Move(Promise.m_Promise)](TCAsyncResult<void> &&_Result) mutable
+			{
+				Checkout.f_Clear();
+				Promise.f_SetResult(fg_Move(_Result));
+			}
+		;
+
+		return fg_Move(Promise.m_Future);
 	}
 
 	CRoundRobinBlockingActors::CRoundRobinBlockingActors(umint _Capacity)

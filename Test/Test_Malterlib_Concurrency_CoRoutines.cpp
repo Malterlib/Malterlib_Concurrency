@@ -12,6 +12,11 @@
 #include <Mib/Concurrency/DistributedActorTestHelpers>
 #include <Mib/Encoding/JsonShortcuts>
 
+namespace
+{
+	fp64 g_Timeout = 60.0 * NMib::NTest::gc_TimeoutMultiplier;
+}
+
 namespace NMib::NConcurrency::NTest
 {
 	using namespace NMib;
@@ -23,6 +28,56 @@ namespace NMib::NConcurrency::NTest
 	using namespace NMib::NFunction;
 	using namespace NMib::NMemory;
 	using namespace NMib::NStr;
+
+	template <typename t_CActor>
+	concept cCanSynchronizeOnExit = requires (TCActor<t_CActor> &_Actor)
+		{
+			fg_SynchronizeOnExit(_Actor);
+		}
+	;
+
+	// The guard borrows the actor handle until scope exit, so temporary handles are rejected.
+	template <typename t_CActor>
+	concept cCanSynchronizeOnExitTemporary = requires
+		{
+			fg_SynchronizeOnExit(TCActor<t_CActor>());
+		}
+	;
+
+	static_assert(cCanSynchronizeOnExit<CActor>);
+	static_assert(cCanSynchronizeOnExit<CBlockingActor>);
+	static_assert(cCanSynchronizeOnExit<CConcurrentActor>);
+	static_assert(!cCanSynchronizeOnExit<CThisConcurrentActor>);
+	static_assert(!cCanSynchronizeOnExit<COtherConcurrentActor>);
+	static_assert(!cCanSynchronizeOnExit<CDynamicConcurrentActor>);
+	static_assert(!cCanSynchronizeOnExit<CDirectCallActor>);
+	static_assert(!cCanSynchronizeOnExitTemporary<CActor>);
+
+	// A checkout needs the dedicated async destroy overload. Generic overloads run a coroutine that the owner's destruction can cancel.
+	template <typename t_CToDestroy>
+	concept cCanAsyncDestroy = requires (t_CToDestroy &_ToDestroy)
+		{
+			fg_AsyncDestroy(_ToDestroy);
+		}
+	;
+
+	template <typename t_CToDestroy>
+	concept cCanAsyncDestroyLogError = requires (t_CToDestroy &_ToDestroy)
+		{
+			fg_AsyncDestroyLogError(_ToDestroy);
+		}
+	;
+
+	template <typename t_CToDestroy>
+	concept cCanAsyncDestroyPointer = requires (TCSharedPointer<t_CToDestroy> &&_pToDestroy)
+		{
+			fg_AsyncDestroy(fg_Move(_pToDestroy));
+		}
+	;
+
+	static_assert(cCanAsyncDestroy<CBlockingActorCheckout>);
+	static_assert(!cCanAsyncDestroyLogError<CBlockingActorCheckout>);
+	static_assert(!cCanAsyncDestroyPointer<CBlockingActorCheckout>);
 
 	DMibImpErrorClassDefine(CCustomException, NMib::NException::CException);
 	DMibImpErrorClassImplement(CCustomException);
@@ -1862,6 +1917,17 @@ namespace NMib::NConcurrency::NTest
 			TCSharedPointer<CAsyncDestroyTestState> m_pTestState;
 		};
 
+		struct CGateTestState
+		{
+			void f_WaitForRelease();
+
+			TCPromiseFuturePair<void> m_Returned;
+			NThread::CEventAutoReset m_Release;
+			NAtomic::TCAtomic<bool> m_bReleaseTimedOut = false;
+			NAtomic::TCAtomic<bool> m_bReleased = false;
+			NAtomic::TCAtomic<bool> m_bReleasedAtResult = false;
+		};
+
 		struct CAsyncDestroyActor : public CActor
 		{
 			CAsyncDestroyActor(TCSharedPointer<CAsyncDestroyTestState> const &_pTestState);
@@ -1889,6 +1955,9 @@ namespace NMib::NConcurrency::NTest
 
 			TCFuture<void> fp_Destroy() override;
 		};
+
+		static auto fsp_GatedCapture(TCSharedPointer<CGateTestState> const &_pTestState);
+		static TCFuture<void> fsp_ExpectResultAfterRelease(TCSharedPointer<CGateTestState> _pTestState, TCFuture<void> _Work);
 
 		TCFuture<void> fp_BlockOnAllThreads();
 
@@ -1925,6 +1994,51 @@ namespace NMib::NConcurrency::NTest
 		++m_pTestState->m_nStartDestroy;
 		co_await g_Yield;
 		++m_pTestState->m_nDestroyed;
+		co_return {};
+	}
+
+	void CCoroutines_Tests::CGateTestState::f_WaitForRelease()
+	{
+		if (m_Release.f_WaitTimeout(g_Timeout))
+			m_bReleaseTimedOut.f_Store(true);
+
+		m_bReleased.f_Store(true);
+	}
+
+	// Blocks destruction of a dispatched function's capture until the test releases the gate.
+	auto CCoroutines_Tests::fsp_GatedCapture(TCSharedPointer<CGateTestState> const &_pTestState)
+	{
+		return g_OnScopeExit / [pTestState = _pTestState]
+			{
+				pTestState->f_WaitForRelease();
+			}
+		;
+	}
+
+	// The return signal comes before cleanup finishes. The result must wait for the gate to open.
+	TCFuture<void> CCoroutines_Tests::fsp_ExpectResultAfterRelease(TCSharedPointer<CGateTestState> _pTestState, TCFuture<void> _Work)
+	{
+		TCPromiseFuturePair<void> Observed;
+		_Work.f_OnResultSet
+			(
+				[pTestState = _pTestState, Promise = fg_Move(Observed.m_Promise)](TCAsyncResult<void> &&_Result)
+				{
+					pTestState->m_bReleasedAtResult.f_Store(pTestState->m_bReleased.f_Load());
+					Promise.f_SetResult(fg_Move(_Result));
+				}
+			)
+		;
+
+		co_await fg_Move(_pTestState->m_Returned.m_Future).f_Timeout(g_Timeout, "The coroutine didn't return");
+		DMibExpect(_Work.f_IsSet(), ==, false);
+
+		_pTestState->m_Release.f_Signal();
+		auto Result = co_await fg_Move(Observed.m_Future).f_Timeout(g_Timeout, "No result after the release").f_Wrap();
+
+		DMibExpect(_pTestState->m_bReleaseTimedOut.f_Load(), ==, false);
+		DMibExpect(_pTestState->m_bReleasedAtResult.f_Load(), ==, true);
+		DMibExpect(!!Result, ==, true);
+
 		co_return {};
 	}
 
@@ -3209,6 +3323,148 @@ namespace NMib::NConcurrency::NTest
 				;
 
 				DMibExpectException(Result.f_Access(), DMibErrorInstance("Test"));
+
+				co_return {};
+			};
+			DMibTestCategory("Blocking Actor Checkout") -> TCFuture<void>
+			{
+				TCSharedPointer<CGateTestState> pTestState = fg_Construct();
+
+				co_await fsp_ExpectResultAfterRelease
+					(
+						pTestState
+						, fg_CallSafe
+						(
+							[pTestState]() -> TCFuture<void>
+							{
+								auto BlockingActorCheckout = fg_BlockingActor();
+								auto DestroyCheckout = co_await fg_AsyncDestroy(BlockingActorCheckout);
+
+								co_await
+									(
+										g_Dispatch(BlockingActorCheckout) / [Capture = fsp_GatedCapture(pTestState)]
+										{
+										}
+									)
+								;
+								pTestState->m_Returned.m_Promise.f_SetResult();
+
+								co_return {};
+							}
+						)
+					)
+				;
+
+				co_return {};
+			};
+			DMibTestCategory("Synchronize On Exit") -> TCFuture<void>
+			{
+				TCSharedPointer<CGateTestState> pTestState = fg_Construct();
+
+				co_await fsp_ExpectResultAfterRelease
+					(
+						pTestState
+						, fg_CallSafe
+						(
+							[pTestState]() -> TCFuture<void>
+							{
+								auto BlockingActorCheckout = fg_BlockingActor();
+								auto Synchronize = co_await fg_SynchronizeOnExit(BlockingActorCheckout);
+
+								co_await
+									(
+										g_Dispatch(BlockingActorCheckout) / [Capture = fsp_GatedCapture(pTestState)]
+										{
+										}
+									)
+								;
+								pTestState->m_Returned.m_Promise.f_SetResult();
+
+								co_return {};
+							}
+						)
+					)
+				;
+
+				co_return {};
+			};
+			DMibTestCategory("Synchronize On Exit Coroutine") -> TCFuture<void>
+			{
+				TCSharedPointer<CGateTestState> pTestState = fg_Construct();
+
+				co_await fsp_ExpectResultAfterRelease
+					(
+						pTestState
+						, fg_CallSafe
+						(
+							[pTestState]() -> TCFuture<void>
+							{
+								auto BlockingActorCheckout = fg_BlockingActor();
+								TCActor<CBlockingActor> Actor = BlockingActorCheckout.f_Actor();
+								auto Synchronize = co_await fg_SynchronizeOnExit(Actor);
+
+								co_await
+									(
+										g_Dispatch(BlockingActorCheckout) / [Capture = fsp_GatedCapture(pTestState)]() -> TCFuture<void>
+										{
+											co_return {};
+										}
+									)
+								;
+								pTestState->m_Returned.m_Promise.f_SetResult();
+
+								co_return {};
+							}
+						)
+					)
+				;
+
+				co_return {};
+			};
+			DMibTestCategory("Synchronize On Exit Empty") -> TCFuture<void>
+			{
+				co_await fg_CallSafe
+					(
+						[]() -> TCFuture<void>
+						{
+							TCActor<> Actor;
+							auto Synchronize = co_await fg_SynchronizeOnExit(Actor);
+
+							co_return {};
+						}
+					)
+					.f_Timeout(g_Timeout, "No result")
+				;
+
+				co_return {};
+			};
+			DMibTestCategory("Synchronize On Exit Target Destroyed") -> TCFuture<void>
+			{
+				auto Result = co_await fg_CallSafe
+					(
+						[]() -> TCFuture<void>
+						{
+							TCActor<> Target = fg_ConstructActor<CActor>();
+							auto Synchronize = co_await fg_SynchronizeOnExit(Target);
+
+							co_await
+								(
+									g_Dispatch(Target) / []
+									{
+									}
+								)
+							;
+
+							TCActor<> ToDestroy = Target;
+							co_await fg_Move(ToDestroy).f_Destroy();
+
+							co_return {};
+						}
+					)
+					.f_Timeout(g_Timeout, "No result").f_Wrap()
+				;
+
+				DMibExpect(!!Result, ==, true);
 
 				co_return {};
 			};

@@ -294,4 +294,43 @@ namespace NMib::NConcurrency
 	{
 		return TCAsyncDestroyAwaiter<TCActor<tf_CActor>, TCActor<tf_CActor>>(_ToDestroy);
 	}
+
+	// Delays the coroutine's result until captures from work it dispatched to _Actor and awaited are destroyed. An awaited result
+	// can arrive before those captures are destroyed. Work that moves to another actor can outlive this wait.
+	// The guard queues a call when it leaves scope. Keep it through the last dispatch and keep _Actor alive and bound to the same
+	// actor until the guard queues the call. A destroyed actor counts as synchronized.
+	// Synchronization requires a serial queue. Sham and direct-call holder types are rejected at compile time. The queue is also
+	// checked at runtime, including for type-erased and delegated actors.
+	template <typename tf_CActor>
+	auto fg_SynchronizeOnExit(TCActor<tf_CActor> &_Actor)
+		requires (!NTraits::cIsSame<typename tf_CActor::CActorHolder, CShamActorHolder> && !NTraits::cIsSame<typename tf_CActor::CActorHolder, CDirectCallActorHolder>)
+	{
+		return fg_AsyncDestroyByValue
+			(
+				[pActor = &_Actor]() -> TCFuture<void>
+				{
+					return NPrivate::fg_SynchronizeWithActor(*pActor);
+				}
+			)
+		;
+	}
+
+	// Return the release future directly so destruction of the calling coroutine's actor cannot cancel the wait.
+	inline auto fg_AsyncDestroy(CBlockingActorCheckout &_Checkout)
+	{
+		return fg_AsyncDestroyByValue
+			(
+				[pCheckout = &_Checkout]() -> TCFuture<void>
+				{
+					return fg_Move(*pCheckout).f_SynchronizeAndRelease();
+				}
+			)
+		;
+	}
+
+	// Holds the checkout until synchronization completes so another borrower cannot queue work before it.
+	inline auto fg_SynchronizeOnExit(CBlockingActorCheckout &_Checkout)
+	{
+		return fg_AsyncDestroy(_Checkout);
+	}
 }

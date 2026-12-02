@@ -4088,7 +4088,7 @@ namespace NTestTrustManager
 				{
 					DMibTestPath(_Name);
 					auto TrustTicket = fGenerateTicket(_URL);
-					DMibExpect(TrustTicket.m_Ticket.m_ServerAddress.m_URL.f_Encode(), ==, NWeb::NHTTP::CURL(_ExpectedURL).f_Encode());
+					DMibExpect(TrustTicket.m_Ticket.m_ServerAddress.m_URL.f_Encode(), ==, NWeb::NHTTP::CUrl(_ExpectedURL).f_Encode());
 				}
 			;
 
@@ -4113,6 +4113,8 @@ namespace NTestTrustManager
 			fExpectNoTicket("Loopback", "wss://127.0.0.1:{}/"_f << Port);
 			fExpectNoTicket("IPv6", "wss://[IPv6:2001:db8::10]:{}/"_f << Port);
 			fExpectNoTicket("Not an IPv4 address", "wss://192.0.2.256:{}/"_f << Port);
+			fExpectNoTicket("Text after a NUL", "wss://192.0.2.10%00x:{}/"_f << Port);
+			fExpectNoTicket("Malformed URL", "wss://192.0.2.10:{}/%zz"_f << Port);
 
 			ServerTrustManager->f_BlockDestroy(RunLoopHelper.m_pRunLoop->f_ActorDestroyLoop());
 		}

@@ -239,7 +239,8 @@ namespace NMib::NConcurrency
 			{
 				// While one lookup is suspended, a later candidate can be removed before its lookup begins. Removal after a successful lookup
 				// can leave a ticket that fails to connect, just as when a listen is removed after issuance. A listen configured with port zero
-				// can match only when the address lookup returns its assigned port.
+				// can match only when the address lookup returns its assigned port. A listen with a fixed port matches by that port also while its
+				// bind is still being retried, as an exact listen does; connections with the ticket fail until the bind succeeds.
 				auto BoundAddress = co_await Internal.f_GetBoundListenAddress(ListenAddress).f_Wrap();
 				if (!BoundAddress)
 					continue;

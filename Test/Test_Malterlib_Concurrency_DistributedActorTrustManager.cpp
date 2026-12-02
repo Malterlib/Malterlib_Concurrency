@@ -4088,7 +4088,7 @@ namespace NTestTrustManager
 				{
 					DMibTestPath(_Name);
 					auto TrustTicket = fGenerateTicket(_URL);
-					DMibExpect(TrustTicket.m_Ticket.m_ServerAddress.m_URL.f_Encode(), ==, NWeb::NHTTP::CURL(_ExpectedURL).f_Encode());
+					DMibExpect(TrustTicket.m_Ticket.m_ServerAddress.m_URL.f_Encode(), ==, NWeb::NHTTP::CUrl(_ExpectedURL).f_Encode());
 				}
 			;
 

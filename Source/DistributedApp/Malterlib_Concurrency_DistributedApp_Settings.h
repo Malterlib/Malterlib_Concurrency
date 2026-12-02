@@ -9,7 +9,7 @@
 
 namespace NMib::NWeb::NHTTP
 {
-	struct CURL;
+	struct CUrl;
 }
 
 namespace NMib::NConcurrency
@@ -39,9 +39,9 @@ namespace NMib::NConcurrency
 		NStr::CStr f_GetLocalSocketPrefixDirectory() const;
 		bool f_IsLocalSocketFileNameOfRoot(NStr::CStr const &_FileName, ELocalSocketFlag _Flags) const;
 		bool f_IsLocalSocketHostnameOfRoot(NStr::CStr const &_Hostname, ELocalSocketFlag _Flags) const;
-		bool f_IsLocalSocketListenOfRoot(NWeb::NHTTP::CURL const &_URL, ELocalSocketFlag _Flags) const;
+		bool f_IsLocalSocketListenOfRoot(NWeb::NHTTP::CUrl const &_URL, ELocalSocketFlag _Flags) const;
 
-		static NWeb::NHTTP::CURL fs_GetLocalSocketURL(NStr::CStr const &_Hostname, ELocalSocketFlag _Flags);
+		static NWeb::NHTTP::CUrl fs_GetLocalSocketURL(NStr::CStr const &_Hostname, ELocalSocketFlag _Flags);
 		static bool fs_IsLocalSocketHostname(NStr::CStr const &_Hostname);
 		static void fs_PrepareLocalSocketDirectory(NStr::CStr const &_Directory);
 

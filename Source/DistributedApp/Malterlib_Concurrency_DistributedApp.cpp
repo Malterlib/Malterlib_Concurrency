@@ -408,6 +408,9 @@ namespace NMib::NConcurrency
 	{
 		auto &Internal = *mp_pInternal;
 
+		// The destroy of the app takes the pending state load, after which the state database can't be read or saved here
+		auto CheckDestroy = co_await f_CheckDestroyedOnResume();
+
 		CDistributedActorTrustManager_Address CurrentAddresses[2];
 		for (bool bAuthenticatedUnix : {false, true})
 		{
@@ -479,6 +482,7 @@ namespace NMib::NConcurrency
 				{
 					auto &Address = ListensElsewhere.fs_GetKey(ListenConfig);
 					auto const *pRecorded = pOutsideRoot->f_GetMember(Address.m_URL.f_GetScheme(), EJsonType_String);
+					// Command line setup records the URL with f_Encode, so the spellings match as strings.
 					if (pRecorded && pRecorded->f_String() == Address.m_URL.f_Encode())
 						ListensOfRoot[Address] = ListenConfig;
 				}
@@ -490,6 +494,8 @@ namespace NMib::NConcurrency
 		for (auto &ListenConfig : ListensOfRoot)
 		{
 			auto &Address = ListensOfRoot.fs_GetKey(ListenConfig);
+			// Obsolete command line listens of one scheme were set up by this app with the send window it configures, so any of them carries the
+			// window to keep.
 			if (ListenConfig.m_SendWindowBytes)
 				RelocatedSendWindowBytes[Address.m_URL.f_GetScheme()] = ListenConfig.m_SendWindowBytes;
 
@@ -805,9 +811,14 @@ namespace NMib::NConcurrency
 
 		if (bPrepareSocketDirectories)
 		{
+			// Both transports are prepared since a listen retained from the other transport reopens too. The app's account must be able to create
+			// the directory of each, including a /tmp fallback.
 			NContainer::TCSet<NStr::CStr> Directories;
 			for (auto Flags : {ELocalSocketFlag::mc_None, ELocalSocketFlag::mc_AuthenticatedUnix})
 				Directories.f_Insert(CFile::fs_GetPath(mp_Settings.f_GetLocalSocketFileName(Flags, mp_Settings.m_Enclave)));
+
+			// Destroying the app while the directories are prepared collects the config load that startup awaits below.
+			auto CheckDestroyed = co_await f_CheckDestroyedOnResume();
 
 			auto BlockingActorCheckout = fg_BlockingActor();
 			co_await

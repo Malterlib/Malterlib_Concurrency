@@ -479,6 +479,7 @@ namespace NMib::NConcurrency
 				{
 					auto &Address = ListensElsewhere.fs_GetKey(ListenConfig);
 					auto const *pRecorded = pOutsideRoot->f_GetMember(Address.m_URL.f_GetScheme(), EJsonType_String);
+					// Command line setup records the URL with f_Encode, so the spellings match as strings.
 					if (pRecorded && pRecorded->f_String() == Address.m_URL.f_Encode())
 						ListensOfRoot[Address] = ListenConfig;
 				}
@@ -805,6 +806,8 @@ namespace NMib::NConcurrency
 
 		if (bPrepareSocketDirectories)
 		{
+			// Both transports are prepared since a listen retained from the other transport reopens too. The app's account must be able to create
+			// the directory of each, including a /tmp fallback.
 			NContainer::TCSet<NStr::CStr> Directories;
 			for (auto Flags : {ELocalSocketFlag::mc_None, ELocalSocketFlag::mc_AuthenticatedUnix})
 				Directories.f_Insert(CFile::fs_GetPath(mp_Settings.f_GetLocalSocketFileName(Flags, mp_Settings.m_Enclave)));

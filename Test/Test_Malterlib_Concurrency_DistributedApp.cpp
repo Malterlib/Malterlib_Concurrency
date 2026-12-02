@@ -442,7 +442,7 @@ namespace
 				DMibExpect(URL.f_GetHost(), ==, Hostname);
 				DMibExpectTrue(ReservedSettings.f_IsLocalSocketListenOfRoot(URL, Flags));
 
-				NWeb::NHTTP::CURL Stored(URL.f_Encode());
+				NWeb::NHTTP::CUrl Stored(URL.f_Encode());
 				DMibExpect(Stored, ==, URL);
 				DMibExpectTrue(ReservedSettings.f_IsLocalSocketListenOfRoot(Stored, Flags));
 			}

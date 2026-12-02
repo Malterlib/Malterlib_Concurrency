@@ -1409,7 +1409,7 @@ namespace NMib::NConcurrency
 				bInstalledLogDispatcher = true;
 				fg_GetSys()->f_GetLogger().f_SetDispatcher
 					(
-						[LogActor](NFunction::TCFunctionMovable<void ()> &&_fToDispatch)
+						[LogActor](NLog::FLogDispatched &&_fToDispatch) noexcept
 						{
 							fg_Dispatch(LogActor, fg_Move(_fToDispatch)).f_DiscardResult();
 						}

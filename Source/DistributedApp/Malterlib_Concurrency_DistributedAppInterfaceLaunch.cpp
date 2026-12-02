@@ -144,6 +144,8 @@ namespace NMib::NConcurrency
 
 			mp_fRequestTicket() > [this](TCAsyncResult<NStr::CStr> &&_Ticket)
 				{
+					// As when generating a ticket locally, a failure only gets logged: the stdin protocol has no failure reply, so the
+					// launched process reports its own timeout and the launch fails then.
 					if (!_Ticket)
 					{
 						DMibLogWithCategory(Malterlib/Concurrency, Error, "Failed to request ticket for '{}': {}", mp_Description, _Ticket.f_GetExceptionStr());

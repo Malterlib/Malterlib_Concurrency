@@ -33,6 +33,7 @@ namespace NMib::NConcurrency
 				, NContainer::TCVector<NStr::CStr> const &_Operations
 				, NLog::CLogLocationTag const &_Loc
 			)
+			noexcept
 		;
 
 	private:

@@ -705,6 +705,15 @@ namespace NTestTrustManager
 		;
 	}
 
+	auto fg_RemoveListensBeforeReturning(TCActor<ICDistributedActorTrustManagerDatabase> _Database, TCVector<CDistributedActorTrustManager_Address> _ListensToRemove)
+		-> TCFuture<TCVector<CDistributedActorTrustManager_Address>>
+	{
+		for (auto &Address : _ListensToRemove)
+			co_await _Database(&ICDistributedActorTrustManagerDatabase::f_RemoveListenConfig, Address);
+
+		co_return fg_Move(_ListensToRemove);
+	}
+
 	CStr CDistributedActorTrustManager_Tests::fs_GetSocketUrl(CStr const &_SocketName, CStr const &_RootDir)
 	{
 		CStr Path = NNetwork::fg_GetSafeUnixSocketPath(NFile::CFile::fs_GetProgramDirectory() / ("Sockets/TrustManagerPermissions/{}/{}.sock"_f << _RootDir << _SocketName));
@@ -855,6 +864,37 @@ namespace NTestTrustManager
 
 			TCActor<CDistributedActorTrustManager> ServerTrustManager = State.f_CreateServerTrustManager(fg_Move(Options));
 			DMibExpectExceptionType(ServerTrustManager(&CDistributedActorTrustManager::f_Initialize).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout), NException::CException);
+		}
+		{
+			DMibTestPath("Listens to remove that another instance removed");
+			CActorRunLoopTestHelper RunLoopHelper;
+
+			CState State{RunLoopHelper.m_pRunLoop, _fDatabaseFactory, _fCleanup, {}, _RootDir};
+
+			CDistributedActorTrustManager_Address ObsoleteAddress;
+			ObsoleteAddress.m_URL = fs_GetSocketUrl("TrustRemovedListen", _RootDir);
+			State.m_ServerDatabase(&ICDistributedActorTrustManagerDatabase::f_GetBasicConfig).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+			State.m_ServerDatabase(&ICDistributedActorTrustManagerDatabase::f_AddListenConfig, ObsoleteAddress, ICDistributedActorTrustManagerDatabase::CListenConfig{})
+				.f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout)
+			;
+
+			// The listen is removed after initialization enumerated it, as by another instance that starts at the same time.
+			CDistributedActorTrustManager::COptions Options{.m_ReconnectDelay = 1_ms};
+			Options.m_fListensToRemove = [Database = State.m_ServerDatabase]
+				(TCMap<CDistributedActorTrustManager_Address, ICDistributedActorTrustManagerDatabase::CListenConfig> const &_ListenConfigs)
+				-> TCFuture<TCVector<CDistributedActorTrustManager_Address>>
+				{
+					TCVector<CDistributedActorTrustManager_Address> ListensToRemove;
+					for (auto &ListenConfig : _ListenConfigs)
+						ListensToRemove.f_Insert(_ListenConfigs.fs_GetKey(ListenConfig));
+
+					return fg_RemoveListensBeforeReturning(Database, fg_Move(ListensToRemove));
+				}
+			;
+
+			TCActor<CDistributedActorTrustManager> ServerTrustManager = State.f_CreateServerTrustManager(fg_Move(Options));
+			ServerTrustManager(&CDistributedActorTrustManager::f_Initialize).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+			DMibExpectTrue(ServerTrustManager(&CDistributedActorTrustManager::f_EnumListens).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout).f_IsEmpty());
 		}
 		{
 			DMibTestPath("Basic");

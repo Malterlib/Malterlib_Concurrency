@@ -249,6 +249,8 @@ namespace NMib::NConcurrency
 		// Listen commands cannot run until trust setup finishes, so the primary stays stable across these suspensions.
 		bool bTakePrimary = !CurrentPrimary || *CurrentPrimary == AlternateListenAddress;
 
+		// Instances sharing a trust database aren't serialized here: when two of them add the listen at once, as on a first start, the later add fails
+		// that instance's start, and its next start finds the saved listen.
 		if (!Listens.f_FindEqual(LocalListenAddress))
 		{
 			uint64 SendWindowBytes = 0;

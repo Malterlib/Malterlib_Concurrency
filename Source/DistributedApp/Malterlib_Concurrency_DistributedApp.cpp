@@ -479,6 +479,7 @@ namespace NMib::NConcurrency
 				{
 					auto &Address = ListensElsewhere.fs_GetKey(ListenConfig);
 					auto const *pRecorded = pOutsideRoot->f_GetMember(Address.m_URL.f_GetScheme(), EJsonType_String);
+					// Command line setup records the URL with f_Encode, so the spellings match as strings.
 					if (pRecorded && pRecorded->f_String() == Address.m_URL.f_Encode())
 						ListensOfRoot[Address] = ListenConfig;
 				}

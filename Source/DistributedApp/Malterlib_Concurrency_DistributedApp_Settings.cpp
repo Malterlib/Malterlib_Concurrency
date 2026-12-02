@@ -185,7 +185,8 @@ namespace NMib::NConcurrency
 	}
 
 	// For a host belonging to this root for _Flags, compare the full URL against the one generated for that host, which may be at an earlier socket path.
-	// An explicitly configured listen with the same URL also matches.
+	// An explicitly configured listen with the same URL also matches, so startup removes it from an earlier socket path: explicit listens must not
+	// use the command line socket URLs of the root.
 	bool CDistributedAppActor_Settings::f_IsLocalSocketListenOfRoot(NWeb::NHTTP::CURL const &_URL, ELocalSocketFlag _Flags) const
 	{
 		if (!f_IsLocalSocketHostnameOfRoot(_URL.f_GetHost(), _Flags))
@@ -213,12 +214,19 @@ namespace NMib::NConcurrency
 		for (CStr Directory = _Directory; !Directory.f_IsEmpty() && !fExists(Directory); Directory = CFile::fs_GetPath(Directory))
 			CreatedDirectories.f_InsertFirst(Directory);
 
-		// Owner-only mode prevents other users from adding entries before validation, subject to inherited ACLs. Windows ignores the mode.
+		// Other users get only search permission in the mode bits, so they can reach a known socket path but can't list the directory or add entries,
+		// subject to inherited ACLs. Ancestors get this mode when created, since a later start that finds them existing doesn't revisit them.
+		// Windows ignores the mode.
+		constexpr EFileAttrib c_DirectoryMode
+			= NFile::EFileAttrib_UnixAttributesValid
+			| NFile::EFileAttrib_UserExecute
+			| NFile::EFileAttrib_UserRead
+			| NFile::EFileAttrib_UserWrite
+			| NFile::EFileAttrib_GroupExecute
+			| NFile::EFileAttrib_EveryoneExecute
+		;
 		if (!CreatedDirectories.f_IsEmpty())
-		{
-			constexpr EFileAttrib c_OwnerOnly = NFile::EFileAttrib_UnixAttributesValid | NFile::EFileAttrib_UserExecute | NFile::EFileAttrib_UserRead | NFile::EFileAttrib_UserWrite;
-			CFile::fs_CreateDirectory(_Directory, c_OwnerOnly, c_OwnerOnly);
-		}
+			CFile::fs_CreateDirectory(_Directory, c_DirectoryMode, c_DirectoryMode);
 		else
 			CreatedDirectories.f_Insert(_Directory);
 
@@ -236,19 +244,8 @@ namespace NMib::NConcurrency
 			if (Owner != User)
 				DMibError("Local socket directory '{}' is owned by '{}' instead of '{}'"_f << Directory << Owner << User);
 
-			// Grant other users only search permission in the mode bits, clearing any existing group write mode. This lets users reach a known socket path
-			// without granting permission to list or modify the directory through its mode. Inherited ACLs remain unchecked.
-			CFile::fs_SetAttributes
-				(
-					Directory
-					, NFile::EFileAttrib_UnixAttributesValid
-					| NFile::EFileAttrib_UserExecute
-					| NFile::EFileAttrib_UserRead
-					| NFile::EFileAttrib_UserWrite
-					| NFile::EFileAttrib_GroupExecute
-					| NFile::EFileAttrib_EveryoneExecute
-				)
-			;
+			// Setting the mode also clears an existing group write mode of the leaf.
+			CFile::fs_SetAttributes(Directory, c_DirectoryMode);
 #endif
 		}
 	}

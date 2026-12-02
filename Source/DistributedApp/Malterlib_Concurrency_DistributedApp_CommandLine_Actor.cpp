@@ -180,6 +180,8 @@ namespace NMib::NConcurrency
 		LocalListenAddress.m_URL = fp_GetLocalAddressForTransport(bAuthenticatedUnix);
 
 		CStr Scheme = LocalListenAddress.m_URL.f_GetScheme();
+		// A socket in the root isn't recorded, since startup recognizes it from the root's path. A relative root resolves against the working
+		// directory, so it must start from the same working directory, or a listen from another one is left in place unidentified.
 		bool bSocketOutsideRoot
 			= CFile::fs_GetPath(mp_Settings.f_GetLocalSocketFileName(bAuthenticatedUnix ? ELocalSocketFlag::mc_AuthenticatedUnix : ELocalSocketFlag::mc_None, {}))
 			!= mp_Settings.m_RootDirectory
@@ -233,6 +235,8 @@ namespace NMib::NConcurrency
 		// Removing a primary listen clears the primary, so equality guarantees the listen exists.
 		if (CurrentPrimary && *CurrentPrimary == LocalListenAddress)
 		{
+			// Instances sharing the root aren't serialized: like the other saves of app state at startup, this one replaces the whole file, also
+			// what another instance saved after this one loaded it.
 			if (fUpdateStateForSavedListen())
 				co_await (mp_State.m_StateDatabase.f_Save() % "Failed to save state database");
 
@@ -249,6 +253,8 @@ namespace NMib::NConcurrency
 		// Listen commands cannot run until trust setup finishes, so the primary stays stable across these suspensions.
 		bool bTakePrimary = !CurrentPrimary || *CurrentPrimary == AlternateListenAddress;
 
+		// Instances sharing a trust database aren't serialized here: when two of them add the listen at once, as on a first start, the later add fails
+		// that instance's start, and its next start finds the saved listen.
 		if (!Listens.f_FindEqual(LocalListenAddress))
 		{
 			uint64 SendWindowBytes = 0;

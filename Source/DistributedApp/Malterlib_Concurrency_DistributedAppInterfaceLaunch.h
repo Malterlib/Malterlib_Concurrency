@@ -30,7 +30,7 @@ namespace NMib::NConcurrency
 
 		CDistributedAppInterfaceLaunchActor
 			(
-				NWeb::NHTTP::CURL const &_Address
+				NWeb::NHTTP::CUrl const &_Address
 				, FRequestTicket &&_fRequestTicket
 				, TCActorFunctor<TCFuture<void> (NStr::CStr _Error)> &&_fOnLaunchError
 				, NStr::CStr const &_Description

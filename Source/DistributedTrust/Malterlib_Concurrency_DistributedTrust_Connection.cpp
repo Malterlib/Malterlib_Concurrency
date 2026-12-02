@@ -71,7 +71,11 @@ namespace NMib::NConcurrency
 		if (Age.f_GetTime() > 60.0 * 60.0) // 1 hour ticket time
 			co_return DMibErrorInstance("Invalid token");
 
-		auto HostID = CActorDistributionManager::fs_GetCertificateRequestHostID(_CertificateRequest);
+		NStr::CStr HostID;
+		{
+			auto CaptureScope = co_await (g_CaptureExceptions.f_Specific<NCryptography::CExceptionCryptography>() % "Invalid certificate request");
+			HostID = CActorDistributionManager::fs_GetCertificateRequestHostID(_CertificateRequest);
+		}
 
 		if (HostID.f_IsEmpty())
 			co_return DMibErrorInstance("Certificate request has no host ID");

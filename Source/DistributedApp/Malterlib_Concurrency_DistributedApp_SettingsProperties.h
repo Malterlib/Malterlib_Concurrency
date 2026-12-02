@@ -22,7 +22,7 @@ namespace NMib::NConcurrency
 		, EDistributedAppType_DirectCommandLine
 	};
 
-	enum EDistributedAppUpdateType
+	enum EDistributedAppUpdateType : uint32
 	{
 		EDistributedAppUpdateType_Independent
 		, EDistributedAppUpdateType_OneAtATime

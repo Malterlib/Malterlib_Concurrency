@@ -13,15 +13,17 @@ namespace NMib::NConcurrency
 {
 	namespace
 	{
-		// Checks the bytes up to the first NUL for four dot-separated decimal parts, each with one to three digits and a value of at most 255.
+		// Checks the whole host, also past an embedded NUL, for four dot-separated decimal parts, each with one to three digits and a value of at most 255.
 		bool fg_IsIPv4AddressLiteral(NStr::CStr const &_Host)
 		{
 			umint nParts = 0;
 			umint nDigits = 0;
 			uint32 Value = 0;
+			ch8 const *pEnd = _Host.f_GetStr() + _Host.f_GetLen();
 			for (ch8 const *pParse = _Host.f_GetStr();; ++pParse)
 			{
-				if (*pParse >= '0' && *pParse <= '9')
+				bool bEnd = pParse == pEnd;
+				if (!bEnd && *pParse >= '0' && *pParse <= '9')
 				{
 					Value = Value * 10 + uint32(*pParse - '0');
 					if (++nDigits > 3 || Value > 255)
@@ -30,11 +32,11 @@ namespace NMib::NConcurrency
 					continue;
 				}
 
-				if (nDigits == 0 || (*pParse != '.' && *pParse != 0))
+				if (nDigits == 0 || (!bEnd && *pParse != '.'))
 					return false;
 
 				++nParts;
-				if (*pParse == 0)
+				if (bEnd)
 					return nParts == 4;
 
 				nDigits = 0;
@@ -218,9 +220,15 @@ namespace NMib::NConcurrency
 				RequestedHost = RequestedHost.f_Extract(NStr::fg_StrLen("IPv4:"));
 
 			// Loopback clients can select local frame sizes that exceed a wildcard listener's receive limit. Require an explicit nonzero port
-			// to preserve the requested URL, which the app interface uses to look up its saved client connection.
+			// to preserve the requested URL, which the app interface uses to look up its saved client connection. The ticket keeps the requested URL,
+			// which clients save, so it must be valid in full. The saved address is hashed with its URL flags and checked against its decoded text
+			// on reload, so the URL must be a decoded one: a URL built with setters lacks the valid flag and is refused, as an exact listen match
+			// refuses it. The caller requests an address its clients connect to, so it isn't the unspecified address, its path is the listen's, since
+			// the listener routes other registered paths such as the DDP bridge's to their handlers, and its URL carries at most one query parameter
+			// and no empty query, as listen URLs do, since the ticket's URL format keeps only the first parameter and turns an empty query into an
+			// empty parameter.
 			uint16 RequestedPort = _Address.m_URL.f_HasPort() ? _Address.m_URL.f_GetPort() : uint16(0);
-			if (!fg_IsIPv4AddressLiteral(RequestedHost) || NNetwork::fg_IsLoopbackHostString(RequestedHost) || RequestedPort == 0)
+			if (!_Address.m_URL.f_IsValid() || !fg_IsIPv4AddressLiteral(RequestedHost) || NNetwork::fg_IsLoopbackHostString(RequestedHost) || RequestedPort == 0)
 				co_return DMibErrorInstance("Could not find listen with this address");
 
 			NContainer::TCVector<CDistributedActorTrustManager_Address> WildcardListens;
@@ -228,7 +236,7 @@ namespace NMib::NConcurrency
 			{
 				auto &ListenAddress = Internal.m_Listen.fs_GetKey(Listen);
 
-				// The translated host determines the listener's bind address.
+				// The translated host determines the listener's bind address. Host translations name a bare address; a port in one isn't supported.
 				NStr::CStr ListenHost = Internal.f_TranslateHostname(ListenAddress.m_URL.f_GetHost());
 				if ((ListenHost == "0.0.0.0" || ListenHost == "IPv4:0.0.0.0") && ListenAddress.m_URL.f_GetScheme() == _Address.m_URL.f_GetScheme())
 					WildcardListens.f_Insert(ListenAddress);
@@ -239,7 +247,8 @@ namespace NMib::NConcurrency
 			{
 				// While one lookup is suspended, a later candidate can be removed before its lookup begins. Removal after a successful lookup
 				// can leave a ticket that fails to connect, just as when a listen is removed after issuance. A listen configured with port zero
-				// can match only when the address lookup returns its assigned port.
+				// can match only when the address lookup returns its assigned port. A listen with a fixed port matches by that port also while its
+				// bind is still being retried, as an exact listen does; connections with the ticket fail until the bind succeeds.
 				auto BoundAddress = co_await Internal.f_GetBoundListenAddress(ListenAddress).f_Wrap();
 				if (!BoundAddress)
 					continue;

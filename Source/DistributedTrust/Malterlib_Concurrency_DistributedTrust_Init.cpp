@@ -359,6 +359,7 @@ namespace NMib::NConcurrency
 			auto &ClientConnection = m_ClientConnections[ClientConnectionKey];
 
 			ClientConnection.m_ClientConnection = fg_Move(ClientConnectionEntry.f_Value());
+			ClientConnection.m_bInitialConnectionPending = true;
 
 			auto &Host = m_Hosts[HostID];
 			Host.m_ClientConnections.f_Insert(ClientConnection);
@@ -417,15 +418,17 @@ namespace NMib::NConcurrency
 						return;
 					}
 
+					// An entry removed and added again while connecting is a new entry with its own connection, so the result is dropped.
 					auto *pClientConnection = m_ClientConnections.f_FindEqual(Address);
-					if (!pClientConnection)
+					if (!pClientConnection || !pClientConnection->m_bInitialConnectionPending || pClientConnection->m_bRemoving)
 					{
-						DMibLogWithCategory(Mib/Concurrency/Trust, Info, "Dropping connection to '{}' that was removed while connecting in init", Address);
+						DMibLogWithCategory(Mib/Concurrency/Trust, Info, "Dropping connection to '{}' that was removed or replaced while connecting in init", Address);
 
 						ConnectPromise.f_SetResult();
 						return;
 					}
 					auto &ClientConnection = *pClientConnection;
+					ClientConnection.m_bInitialConnectionPending = false;
 
 					ClientConnection.m_ConnectionReferences.f_Insert(fg_Move(_ConnectionResult->m_ConnectionReference));
 					f_ApplyConnectionConcurrency(ClientConnection);

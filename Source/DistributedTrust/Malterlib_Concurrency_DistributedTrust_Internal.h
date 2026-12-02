@@ -43,6 +43,7 @@ namespace NMib::NConcurrency
 			NContainer::TCVector<CDistributedActorConnectionReference> m_ConnectionReferences;
 			CHostState *m_pHost = nullptr;
 			bool m_bRemoving = false;
+			bool m_bInitialConnectionPending = false; // Set on entries loaded by initialization until their initial connection completes.
 
 			DMibListLinkDS_Link(CConnectionState, m_Link);
 		};

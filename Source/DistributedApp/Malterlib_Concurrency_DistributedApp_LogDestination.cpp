@@ -181,6 +181,7 @@ namespace NMib::NConcurrency
 			, NContainer::TCVector<NStr::CStr> const &_Operations
 			, NLog::CLogLocationTag const &_Location
 		)
+		noexcept
 	{
 		for (auto &Operation : _Operations)
 		{

@@ -25,6 +25,7 @@ namespace NMib
 		if (!m_pConcurrencyThreadLocal) [[unlikely]]
 			m_pConcurrencyThreadLocal = &NConcurrency::fg_ConcurrencyThreadLocal();
 
+		// NOLINTNEXTLINE(malterlib-thread-local-storage): m_pConcurrencyThreadLocal caches fg_ConcurrencyThreadLocal() of this thread in this thread's own data (what a pointer member points to isn't a part of the object, so DMibReturnsPart doesn't state it; waiting for a form for a cached pointer)
 		return *m_pConcurrencyThreadLocal;
 	}
 

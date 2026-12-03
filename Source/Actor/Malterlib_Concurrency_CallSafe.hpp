@@ -38,7 +38,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CReturn, typename ...tfp_CStorageParams, typename tf_CFunction, typename ...tfp_CParams, umint ...tfp_Indices>
-	auto fg_CallSafeImpl(tf_CFunction &&_Function, NMeta::TCIndices<tfp_Indices...> const &_Indices, tfp_CParams && ...p_Params)
+	DMibKeepsGivenFunction auto fg_CallSafeImpl(tf_CFunction &&_Function, NMeta::TCIndices<tfp_Indices...> const &_Indices, tfp_CParams && ...p_Params)
 		requires NTraits::cIsCallableWith<TCSafeCallParamsToFunctionPointer<NMeta::TCTypeList<tfp_CStorageParams...>>, void (tfp_CParams ...p_CallParams)>
 	{
 		static_assert(NPrivate::TCIsFuture<tf_CReturn>::mc_Value || NPrivate::TCIsUnsafeFuture<tf_CReturn>::mc_Value || NPrivate::TCIsAsyncGenerator<tf_CReturn>::mc_Value);
@@ -46,7 +46,7 @@ namespace NMib::NConcurrency
 		auto &ThreadLocal = fg_SystemThreadLocal();
 		auto &PromiseThreadLocal = ThreadLocal.m_PromiseThreadLocal;
 
-		struct CState final : public CPromiseKeepAlive
+		struct DMibKeepsGivenFunction CState final : public CPromiseKeepAlive
 		{
 			CState(tf_CFunction &&_Function)
 				: CPromiseKeepAlive(sizeof(*this))
@@ -116,7 +116,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CFunction, typename tf_FFunctor, typename ...tfp_CStorageParams, typename ...tfp_CParams>
-	mark_artificial inline_always auto fg_CallSafeGenericImpl(NMeta::TCTypeList<tfp_CStorageParams...> _TypeList, tf_FFunctor &&_fFunction, tfp_CParams && ...p_Params)
+	DMibKeepsGivenFunction mark_artificial inline_always auto fg_CallSafeGenericImpl(NMeta::TCTypeList<tfp_CStorageParams...> _TypeList, tf_FFunctor &&_fFunction, tfp_CParams && ...p_Params)
 		requires NTraits::cIsCallableWith<TCSafeCallParamsToFunctionPointer<NMeta::TCTypeList<tfp_CStorageParams...>>, void (tfp_CParams ...p_CallParams)>
 	{
 		using FFunctionType = NTraits::TCRemoveReference<tf_CFunction>;
@@ -131,7 +131,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FFunction, typename ...tfp_CParams>
-	DMibRunsGivenFunction mark_artificial inline_always auto fg_CallSafe(tf_FFunction &&_fFunction, tfp_CParams && ...p_Params)
+	DMibRunsGivenFunction DMibKeepsGivenFunction mark_artificial inline_always auto fg_CallSafe(tf_FFunction &&_fFunction, tfp_CParams && ...p_Params)
 		requires (NPrivate::TCCallSafeIsValidFunction<NTraits::TCRemoveReferenceAndQualifiers<tf_FFunction>, tfp_CParams...>::mc_Value)
 	{
 		using FFunctionType = NTraits::TCRemoveReferenceAndQualifiers<tf_FFunction>;
@@ -139,7 +139,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CFunction, typename ...tfp_CParams>
-	DMibRunsGivenFunction mark_artificial inline_always auto fg_CallSafe(NStorage::TCSharedPointer<tf_CFunction> const &_pFunction, tfp_CParams && ...p_Params)
+	DMibRunsGivenFunction DMibKeepsGivenFunction mark_artificial inline_always auto fg_CallSafe(NStorage::TCSharedPointer<tf_CFunction> const &_pFunction, tfp_CParams && ...p_Params)
 		requires (NPrivate::TCCallSafeIsValidFunction<NTraits::TCRemoveReferenceAndQualifiers<tf_CFunction>, tfp_CParams...>::mc_Value)
 	{
 		using FFunctionType = NTraits::TCRemoveReferenceAndQualifiers<tf_CFunction>;

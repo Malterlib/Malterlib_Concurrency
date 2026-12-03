@@ -1049,7 +1049,7 @@ namespace NMib::NConcurrency
 
 	using CUnsafeFuture = TCUnsafeFuture<void>;
 
-	CConcurrencyThreadLocal &fg_ConcurrencyThreadLocal();
+	DMibReturnsThreadLocal CConcurrencyThreadLocal &fg_ConcurrencyThreadLocal();
 
 	template <typename t_CReturnValue>
 	struct [[nodiscard]] TCPromise

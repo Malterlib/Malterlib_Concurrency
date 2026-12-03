@@ -8,7 +8,7 @@
 namespace NMib::NConcurrency
 {
 	struct CConcurrencyThreadLocal;
-	CConcurrencyThreadLocal &fg_ConcurrencyThreadLocal();
+	DMibReturnsThreadLocal CConcurrencyThreadLocal &fg_ConcurrencyThreadLocal();
 
 	DMibImpErrorClassDefine(CExceptionActorResultWasNotSet, NMib::NException::CException);
 #define DMibErrorActorResultWasNotSet(d_Description) DMibImpError(NMib::NConcurrency::CExceptionActorResultWasNotSet, d_Description, false)
@@ -28,9 +28,9 @@ namespace NMib::NConcurrency
 
 		NException::CExceptionPointer const &f_ExceptionPointer() const;
 
-		static NException::CExceptionPointer const &fs_ResultWasNotSetException();
-		static NException::CExceptionPointer const &fs_ActorCalledDeletedException();
-		static NException::CExceptionPointer const &fs_ActorAlreadyDestroyedException();
+		DMibReturnsThreadLocal static NException::CExceptionPointer const &fs_ResultWasNotSetException();
+		DMibReturnsThreadLocal static NException::CExceptionPointer const &fs_ActorCalledDeletedException();
+		DMibReturnsThreadLocal static NException::CExceptionPointer const &fs_ActorAlreadyDestroyedException();
 
 		void f_Access() const; ///< Try to access the contained value. Useful to throw the contained exception in case you want to catch and handle it.
 		NStr::CStr f_GetExceptionStr() const noexcept; ///< Returns a string for the contained exception.

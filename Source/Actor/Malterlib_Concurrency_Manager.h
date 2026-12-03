@@ -47,7 +47,7 @@ namespace NMib::NConcurrency
 	}
 
 	struct CConcurrencyThreadLocal;
-	CConcurrencyThreadLocal &fg_ConcurrencyThreadLocal();
+	DMibReturnsThreadLocal CConcurrencyThreadLocal &fg_ConcurrencyThreadLocal();
 
 	struct CFutureCoroutineContext;
 

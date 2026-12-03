@@ -15,6 +15,6 @@ namespace NMib::NConcurrency
 		bool m_bRemoteCommandLineConfigure = false;
 	};
 
-	CDistributedAppThreadLocal &fg_DistributedAppThreadLocal();
+	DMibReturnsThreadLocal CDistributedAppThreadLocal &fg_DistributedAppThreadLocal();
 }
 

@@ -44,6 +44,12 @@ namespace NMib::NConcurrency
 #if DMibEnableSafeCheck > 0
 		CActorInternal();
 		~CActorInternal();
+#else
+		CActorInternal() = default;
+#endif
+		CActorInternal(CActorInternal const &_Other) = delete;
+		CActorInternal &operator = (CActorInternal const &_Other) = delete;
+#if DMibEnableSafeCheck > 0
 
 	private:
 		CActor *mp_pThis = nullptr;

@@ -107,7 +107,7 @@ namespace NMib::NConcurrency
 
 	namespace
 	{
-		NException::CExceptionPointer const &fg_NoResultException() noexcept
+		DMibReturnsThreadLocal NException::CExceptionPointer const &fg_NoResultException() noexcept
 		{
 			CConcurrencyThreadLocal &ThreadLocal = fg_ConcurrencyThreadLocal();
 			if (!ThreadLocal.m_pNoResultException)

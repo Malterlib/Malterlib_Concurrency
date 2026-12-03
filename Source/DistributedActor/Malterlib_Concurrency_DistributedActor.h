@@ -508,7 +508,7 @@ namespace NMib::NConcurrency
 			)
 		;
 
-		NStr::CStr const &f_GetRealHostID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetRealHostID() const;
 		NStr::CStr const &f_GetUniqueHostID() const;
 		CHostInfo const &f_GetHostInfo() const;
 		NStr::CStr const &f_LastExecutionID() const;
@@ -825,7 +825,7 @@ namespace NMib::NConcurrency
 		void f_Debug_SetHostTimeouts(fp64 _HostTimeout, fp64 _HostDaemonTimeout);
 #endif
 
-		static CCallingHostInfo const &fs_GetCallingHostInfo();
+		DMibReturnsThreadLocal static CCallingHostInfo const &fs_GetCallingHostInfo();
 		static NStr::CStr fs_GetCertificateHostID(NContainer::CByteVector const &_Certificate);
 		static NStr::CStr fs_GetCertificateRequestHostID(NContainer::CByteVector const &_Certificate);
 		static bool fs_IsValidNamespaceName(NStr::CStr const &_String);
@@ -897,8 +897,8 @@ namespace NMib::NConcurrency
 		NStorage::TCUniquePointer<CActorDistributionManagerInternal> mp_pInternal;
 	};
 
-	CCallingHostInfo const &fg_GetCallingHostInfo();
-	NStr::CStr const &fg_GetCallingHostID();
+	DMibReturnsThreadLocal CCallingHostInfo const &fg_GetCallingHostInfo();
+	DMibReturnsThreadLocal NStr::CStr const &fg_GetCallingHostID();
 	CActorDistributionManagerInitSettings fg_InitDistributionManager(CActorDistributionManagerInitSettings const &_Settings);
 	TCActor<CActorDistributionManager> const &fg_GetDistributionManager();
 	void fg_InitDistributedActorSystem();

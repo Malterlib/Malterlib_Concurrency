@@ -74,7 +74,7 @@ namespace NMib::NConcurrency
 		if (!_This.m_ControlActor)
 			return g_Void;
 
-		bool bStdErrAsText = _bStdErr && _This.m_ControlActor.f_GetProtocolVersions().m_MaxSupported < ICCommandLineControl::EProtocolVersion_SupportStdErrBinary;
+		bool bStdErrAsText = _bStdErr && _This.m_ControlActor->f_InterfaceVersion() < ICCommandLineControl::EProtocolVersion_SupportStdErrBinary;
 
 		auto fSend = [&](umint _Start, umint _Len) -> TCFuture<void>
 			{
@@ -202,7 +202,7 @@ namespace NMib::NConcurrency
 		if (!m_ControlActor)
 			return false;
 
-		return m_ControlActor.f_GetProtocolVersions().m_MaxSupported >= ICCommandLineControl::EProtocolVersion_SupportScreenChange;
+		return m_ControlActor->f_InterfaceVersion() >= ICCommandLineControl::EProtocolVersion_SupportScreenChange;
 	}
 
 	// Local sessions share the time subsystem; only remote sessions need a captured clock offset.
@@ -249,7 +249,7 @@ namespace NMib::NConcurrency
 		if (!m_ControlActor)
 			return false;
 
-		if (m_ControlActor.f_GetProtocolVersions().m_MaxSupported < ICCommandLineControl::EProtocolVersion_SupportClipboard)
+		if (m_ControlActor->f_InterfaceVersion() < ICCommandLineControl::EProtocolVersion_SupportClipboard)
 			return false;
 
 		return m_ClientInfo.m_bClipboardSupported;

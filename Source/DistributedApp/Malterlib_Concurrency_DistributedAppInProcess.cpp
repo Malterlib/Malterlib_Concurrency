@@ -188,12 +188,12 @@ namespace NMib::NConcurrency
 	}
 
 #if DMibConfig_Tests_Enable
-	TCFuture<NEncoding::CEJsonSorted> CDistributedAppInProcessActor::f_Test_Command(NStr::CStr _Command, NEncoding::CEJsonSorted const _Params)
+	TCFuture<NEncoding::CEJsonSorted> CDistributedAppInProcessActor::f_Test_Command(NStr::CStr _Command, NEncoding::CEJsonSorted _Params)
 	{
 		if (!mp_DistributedApp)
 			co_return DMibErrorInstance("No distributed app");
 
-		co_return co_await mp_DistributedApp(&CDistributedAppActor::f_Test_Command, fg_Move(_Command), fg_Move(fg_RemoveQualifiers(_Params)));
+		co_return co_await mp_DistributedApp(&CDistributedAppActor::f_Test_Command, fg_Move(_Command), fg_Move(_Params));
 	}
 
 	auto CDistributedAppInProcessActor::f_RunCommandLine

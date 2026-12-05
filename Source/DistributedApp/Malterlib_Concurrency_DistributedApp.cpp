@@ -1707,9 +1707,9 @@ namespace NMib::NConcurrency
 	}
 
 #if DMibConfig_Tests_Enable
-	TCFuture<CEJsonSorted> CDistributedAppActor::f_Test_Command(NStr::CStr _Command, NEncoding::CEJsonSorted const _Params)
+	TCFuture<CEJsonSorted> CDistributedAppActor::f_Test_Command(NStr::CStr _Command, NEncoding::CEJsonSorted _Params)
 	{
-		co_return co_await fp_Test_Command(fg_Move(_Command), fg_Move(fg_RemoveQualifiers(_Params)));
+		co_return co_await fp_Test_Command(fg_Move(_Command), fg_Move(_Params));
 	}
 
 	TCFuture<CEJsonSorted> CDistributedAppActor::fp_Test_Command(NStr::CStr _Command, NEncoding::CEJsonSorted const _Params)

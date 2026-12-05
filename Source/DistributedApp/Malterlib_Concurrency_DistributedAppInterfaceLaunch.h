@@ -45,6 +45,14 @@ namespace NMib::NConcurrency
 			CActorSubscription m_NotificationsSubscription;
 		};
 
+		enum class ETicketReply : uint8
+		{
+			mc_None
+			, mc_Generating
+			, mc_Sending
+			, mc_SendingRequested // A request arrived while the ticket was sent
+		};
+
 		bool fp_WillFilterOutput() override;
 		void fp_FilterOutput(NProcess::EProcessLaunchOutputType _OutputType, NStr::CStr &o_Output) override;
 		void fp_ModifyLaunch(CLaunch &o_Launch) override;
@@ -61,6 +69,6 @@ namespace NMib::NConcurrency
 		TCActorFunctor<TCFuture<void> (NStr::CStr _Error)> mp_fOnLaunchError;
 		NContainer::TCMap<NStr::CStr, CHandleRequest> mp_HandleRequests;
 		bool mp_bDelegateTrust = false;
-		bool mp_bGeneratingTicket = false;
+		ETicketReply mp_TicketReply = ETicketReply::mc_None;
 	};
 }

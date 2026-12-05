@@ -20,7 +20,9 @@ static fp64 gs_Timeout = 60.0 * gc_TimeoutMultiplier;
 namespace
 {
 	constexpr umint gc_nSequentialRequests = 4;
-	constexpr umint gc_nBurstRequests = 32;
+	// The burst is one write within PIPE_BUF (512 bytes on POSIX) and the console's write size on Windows, so the launch reads it at once and
+	// every request of it arrives while one ticket is generated or sent.
+	constexpr umint gc_nBurstRequests = 16;
 
 	// Runs in the launched process. Requests tickets through stderr as a distributed app does, and prints the tickets it gets on stdout.
 	void fg_RequestTicketsFromLaunch()

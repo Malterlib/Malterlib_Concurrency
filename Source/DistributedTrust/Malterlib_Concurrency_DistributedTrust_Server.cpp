@@ -189,7 +189,14 @@ namespace NMib::NConcurrency
 
 		if (!ConfigAddResult)
 		{
-			Internal.m_Listen.f_Remove(_Address);
+			if (auto *pListen = Internal.m_Listen.f_FindEqual(_Address))
+			{
+				if (pListen == Internal.m_pPrimaryListen)
+					Internal.m_pPrimaryListen = nullptr;
+
+				Internal.m_Listen.f_Remove(pListen);
+			}
+
 			co_return ConfigAddResult.f_GetException();
 		}
 

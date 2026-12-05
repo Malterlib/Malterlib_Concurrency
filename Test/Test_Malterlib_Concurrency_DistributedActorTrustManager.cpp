@@ -246,6 +246,31 @@ namespace NTestTrustManager
 	DMibAuthenticationFactorRegister(CDistributedActorTrustManagerAuthenticationActorFactoryTest1);
 	DMibAuthenticationFactorRegister(CDistributedActorTrustManagerAuthenticationActorFactoryTest2);
 
+	struct CTrustManagerDatabaseFailAddListen : public CTrustManagerDatabaseTestHelper
+	{
+		CTrustManagerDatabaseFailAddListen(TCPromise<void> const &_AddListenConfigStarted, TCPromise<void> const &_FailAddListenConfig);
+
+		TCFuture<void> f_AddListenConfig(CDistributedActorTrustManager_Address _Address, CListenConfig _Config) override;
+
+		TCPromise<void> m_AddListenConfigStarted;
+		TCPromise<void> m_FailAddListenConfig;
+	};
+
+	CTrustManagerDatabaseFailAddListen::CTrustManagerDatabaseFailAddListen(TCPromise<void> const &_AddListenConfigStarted, TCPromise<void> const &_FailAddListenConfig)
+		: m_AddListenConfigStarted(_AddListenConfigStarted)
+		, m_FailAddListenConfig(_FailAddListenConfig)
+	{
+	}
+
+	// Holds the write open until the test fails it, so the test can act while the trust manager waits for it
+	TCFuture<void> CTrustManagerDatabaseFailAddListen::f_AddListenConfig(CDistributedActorTrustManager_Address _Address, CListenConfig _Config)
+	{
+		m_AddListenConfigStarted.f_SetResult();
+		co_await m_FailAddListenConfig.f_Future();
+
+		co_return DMibErrorInstance("Add listen config failed");
+	}
+
 	struct CDistributedActorTrustManager_Tests : public NMib::NTest::CTest
 	{
 		struct CTestActor : public CActor
@@ -757,6 +782,40 @@ namespace NTestTrustManager
 						, "Basic"
 					)
 				;
+
+				{
+					DMibTestPath("Primary listen of a listen that fails to save");
+					CActorRunLoopTestHelper RunLoopHelper;
+
+					TCPromise<void> AddListenConfigStarted;
+					TCPromise<void> FailAddListenConfig;
+					CState State
+						{
+							RunLoopHelper.m_pRunLoop
+							, [&](CStr const &_Name)
+							{
+								return fg_ConstructActor<CTrustManagerDatabaseFailAddListen>(AddListenConfigStarted, FailAddListenConfig);
+							}
+							, {}
+							, {}
+							, "Basic"
+						}
+					;
+
+					TCActor<CDistributedActorTrustManager> ServerTrustManager = State.f_CreateServerTrustManager();
+
+					CDistributedActorTrustManager_Address ServerAddress;
+					ServerAddress.m_URL = fs_GetSocketUrl("TrustFailedListenSave", "Basic");
+					auto AddListenResult = ServerTrustManager(&CDistributedActorTrustManager::f_AddListen, ServerAddress, 0).f_Call();
+
+					AddListenConfigStarted.f_Future().f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+					ServerTrustManager(&CDistributedActorTrustManager::f_SetPrimaryListen, ServerAddress).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+					FailAddListenConfig.f_SetResult();
+
+					DMibExpectExceptionType(fg_Move(AddListenResult).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout), NException::CException);
+					DMibExpectFalse(ServerTrustManager(&CDistributedActorTrustManager::f_HasListen, ServerAddress).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout));
+					DMibExpectFalse(ServerTrustManager(&CDistributedActorTrustManager::f_GetPrimaryListen).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout));
+				}
 			};
 			DMibTestSuite("Json Directory Database")
 			{

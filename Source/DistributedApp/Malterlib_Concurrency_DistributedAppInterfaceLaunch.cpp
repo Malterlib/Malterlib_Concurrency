@@ -163,6 +163,14 @@ namespace NMib::NConcurrency
 			return;
 		}
 
+		// The launched process isn't trusted, so it gets at most one ticket at a time: a request while a ticket is generated gets that ticket,
+		// and a later request revokes the unredeemed ticket it replaces. Otherwise its requests would keep tickets in the trust manager without bound.
+		if (mp_bGeneratingTicket)
+			return;
+
+		mp_HandleRequests.f_Clear();
+		mp_bGeneratingTicket = true;
+
 		DMibLogWithCategory(Malterlib/Concurrency, Info, "Generating ticket for '{}'", mp_Description);
 
 		NStr::CStr HandleRequestID = NCryptography::fg_RandomID(mp_HandleRequests);
@@ -199,6 +207,8 @@ namespace NMib::NConcurrency
 			)
 			> [this, HandleRequestID](TCAsyncResult<CDistributedActorTrustManager::CTrustGenerateConnectionTicketResult> &&_Ticket)
 			{
+				mp_bGeneratingTicket = false;
+
 				if (!_Ticket)
 				{
 					DMibLogWithCategory(Malterlib/Concurrency, Error, "Failed to generate ticket for '{}': {}", mp_Description, _Ticket.f_GetExceptionStr());

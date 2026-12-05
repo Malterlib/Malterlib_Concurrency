@@ -165,6 +165,23 @@ namespace NMib::NConcurrency
 			return;
 		}
 
+		// A child can keep requesting tickets without redeeming them or reading stdin. Share one reply across requests during generation
+		// and remember at most one more request during a write.
+		// Dropping the previous subscription queues revocation on the trust manager before the launcher requests a replacement.
+		switch (mp_TicketReply)
+		{
+		case ETicketReply::mc_None: break;
+		case ETicketReply::mc_Generating:
+		case ETicketReply::mc_SendingRequested:
+			return;
+		case ETicketReply::mc_Sending:
+			mp_TicketReply = ETicketReply::mc_SendingRequested;
+			return;
+		}
+
+		mp_HandleRequests.f_Clear();
+		mp_TicketReply = ETicketReply::mc_Generating;
+
 		DMibLogWithCategory(Malterlib/Concurrency, Info, "Generating ticket for '{}'", mp_Description);
 
 		NStr::CStr HandleRequestID = NCryptography::fg_RandomID(mp_HandleRequests);
@@ -203,17 +220,28 @@ namespace NMib::NConcurrency
 			{
 				if (!_Ticket)
 				{
+					mp_TicketReply = ETicketReply::mc_None;
 					DMibLogWithCategory(Malterlib/Concurrency, Error, "Failed to generate ticket for '{}': {}", mp_Description, _Ticket.f_GetExceptionStr());
 					return;
 				}
+
+				mp_TicketReply = ETicketReply::mc_Sending;
 				auto &Request = mp_HandleRequests[HandleRequestID];
 				Request.m_NotificationsSubscription = fg_Move(_Ticket->m_NotificationsSubscription);
 				DMibLogWithCategory(Malterlib/Concurrency, Info, "Sending ticket to '{}'", mp_Description);
 				CProcessLaunchActor::f_SendStdIn(mp_RequestTicketMagic + ":" + _Ticket->m_Ticket.f_ToStringTicket() + "\n") > [this](TCAsyncResult<void> &&_Result)
 					{
-						(void)this;
+						bool bRequested = mp_TicketReply == ETicketReply::mc_SendingRequested;
+						mp_TicketReply = ETicketReply::mc_None;
+
 						if (!_Result)
+						{
 							DMibLogWithCategory(Malterlib/Concurrency, Error, "Failed to send ticket to '{}'", mp_Description);
+							return;
+						}
+
+						if (bRequested)
+							fp_HandleTicketRequest();
 					}
 				;
 			}

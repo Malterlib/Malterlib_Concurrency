@@ -61,5 +61,6 @@ namespace NMib::NConcurrency
 		TCActorFunctor<TCFuture<void> (NStr::CStr _Error)> mp_fOnLaunchError;
 		NContainer::TCMap<NStr::CStr, CHandleRequest> mp_HandleRequests;
 		bool mp_bDelegateTrust = false;
+		bool mp_bGeneratingTicket = false;
 	};
 }

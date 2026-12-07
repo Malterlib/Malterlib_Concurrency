@@ -357,14 +357,14 @@ namespace NMib::NConcurrency
 
 		struct CLocalAppState : public CDistributedAppState, public CActorInternal
 		{
-			CLocalAppState(CDistributedAppActor_Settings const &_Settings, CDistributedAppActor &_This);
+			CLocalAppState(CDistributedAppActor_Settings const &_Settings, DMibOwnActor CDistributedAppActor &_This);
 
 			TCFuture<void> f_SaveStateDatabase() override;
 			TCFuture<void> f_SaveConfigDatabase() override;
 			TCFuture<CDistributedAppSensorReporter::CSensorReporter> f_OpenSensorReporter(CDistributedAppSensorReporter::CSensorInfo _SensorInfo) override;
 
 		private:
-			CDistributedAppActor &mp_This;
+			DMibOwnActor CDistributedAppActor &mp_This;
 		};
 
 		virtual TCFuture<void> fp_StartApp(NEncoding::CEJsonSorted const _Params) = 0;

@@ -231,7 +231,7 @@ namespace NMib::NConcurrency
 		NContainer::TCMap<NStr::CStr, CServerCertificate> m_ServerCertificates;
 		NContainer::TCMap<NStr::CStr, NContainer::TCVector<TCPromise<void>>> m_ServerCertificateGenerations; // Waiters share one certificate generation per host.
 
-		CListenState *m_pPrimaryListen = nullptr;
+		DMibActorEntryCleared(m_Listen) CListenState *m_pPrimaryListen = nullptr;
 
 		NContainer::TCMap<NStr::CStr, CHostState> m_Hosts;
 		NContainer::TCMap<CDistributedActorTrustManager_Address, CConnectionState> m_ClientConnections;

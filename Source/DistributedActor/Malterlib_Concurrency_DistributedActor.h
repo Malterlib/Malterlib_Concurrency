@@ -395,14 +395,14 @@ namespace NMib::NConcurrency
 		auto f_Publish
 			(
 				TCActor<CActorDistributionManager> const &_DistributionManager
-				, tf_CThis *_pThis
+				, DMibOwnActor tf_CThis *_pThis
 				, fp32 _WaitForPublicationsTimeout = 10.0
 				, NStr::CStr const &_Namespace = tf_CFirstInterface::mc_pDefaultNamespace
 			)
 			-> TCUnsafeFuture<void>
 		;
 		template <typename tf_CThis>
-		void f_Construct(TCActor<CActorDistributionManager> const &_DistributionManager, tf_CThis *_pThis);
+		void f_Construct(TCActor<CActorDistributionManager> const &_DistributionManager, DMibOwnActor tf_CThis *_pThis);
 
 		TCDistributedActor<t_CImplementation> m_Actor;
 		CDistributedActorPublication m_Publication;
@@ -410,7 +410,7 @@ namespace NMib::NConcurrency
 
 	private:
 #if DMibEnableSafeCheck > 0
-		CActor *mp_pThis = nullptr;
+		DMibOwnActor CActor *mp_pThis = nullptr;
 #endif
 	};
 

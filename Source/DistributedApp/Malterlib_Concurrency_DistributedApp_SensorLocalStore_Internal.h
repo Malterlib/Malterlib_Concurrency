@@ -82,7 +82,13 @@ namespace NMib::NConcurrency
 			TCVector<CDistributedAppSensorReader_SensorStatusFilter> m_Filters;
 		};
 
-		CInternal(CDistributedAppSensorStoreLocal *_pThis, TCActor<CActorDistributionManager> const &_DistributionManager, TCActor<CDistributedActorTrustManager> const &_TrustManager);
+		CInternal
+			(
+				DMibOwnActor CDistributedAppSensorStoreLocal *_pThis
+				, TCActor<CActorDistributionManager> const &_DistributionManager
+				, TCActor<CDistributedActorTrustManager> const &_TrustManager
+			)
+		;
 
 		TCFuture<void> f_Start();
 
@@ -129,7 +135,7 @@ namespace NMib::NConcurrency
 
 		DMibListLinkDS_List(CSensorReporter, m_LinkFailed) m_FailedReporters;
 
-		CDistributedAppSensorStoreLocal *m_pThis;
+		DMibOwnActor CDistributedAppSensorStoreLocal *m_pThis;
 		TCActor<CActorDistributionManager> m_DistributionManager;
 		TCActor<CDistributedActorTrustManager> m_TrustManager;
 		TCActor<CDatabaseActor> m_Database;

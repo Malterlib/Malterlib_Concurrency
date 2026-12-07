@@ -404,7 +404,7 @@ namespace NMib::NConcurrency
 			NStorage::TCSharedPointer<bool> m_pDestroyed = fg_Construct(false);
 		};
 
-		CActorDistributionManagerInternal(CActorDistributionManager *_pThis, CActorDistributionManagerInitSettings const &_InitSettings);
+		CActorDistributionManagerInternal(DMibOwnActor CActorDistributionManager *_pThis, CActorDistributionManagerInitSettings const &_InitSettings);
 		~CActorDistributionManagerInternal();
 
 		void f_CleanupUpdateTimer(bool _bForceUpdate);
@@ -438,7 +438,7 @@ namespace NMib::NConcurrency
 
 		NContainer::TCMap<NStr::CStr, NStorage::TCSharedPointerSupportWeak<CHost>> m_Hosts;
 		NContainer::TCMap<NStr::CStr, DMibListLinkDS_List(CHost, m_RealHostsLink)> m_HostsByRealHostID;
-		CActorDistributionManager *m_pThis;
+		DMibOwnActor CActorDistributionManager *m_pThis;
 		NStr::CStr m_HostID;
 		NStr::CStr m_FriendlyName;
 		NFunction::TCFunction<NStr::CStr ()> m_fGetFriendlyName;

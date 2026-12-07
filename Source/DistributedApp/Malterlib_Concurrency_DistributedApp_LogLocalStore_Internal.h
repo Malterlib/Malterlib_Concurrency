@@ -89,7 +89,13 @@ namespace NMib::NConcurrency
 			NTime::CTime m_LastSeenTimestampLastSent;
 		};
 
-		CInternal(CDistributedAppLogStoreLocal *_pThis, TCActor<CActorDistributionManager> const &_DistributionManager, TCActor<CDistributedActorTrustManager> const &_TrustManager);
+		CInternal
+			(
+				DMibOwnActor CDistributedAppLogStoreLocal *_pThis
+				, TCActor<CActorDistributionManager> const &_DistributionManager
+				, TCActor<CDistributedActorTrustManager> const &_TrustManager
+			)
+		;
 
 		TCFuture<void> f_Start();
 
@@ -137,7 +143,7 @@ namespace NMib::NConcurrency
 
 		DMibListLinkDS_List(CLogReporter, m_LinkFailed) m_FailedReporters;
 
-		CDistributedAppLogStoreLocal *m_pThis;
+		DMibOwnActor CDistributedAppLogStoreLocal *m_pThis;
 		TCActor<CActorDistributionManager> m_DistributionManager;
 		TCActor<CDistributedActorTrustManager> m_TrustManager;
 		TCActor<CDatabaseActor> m_Database;

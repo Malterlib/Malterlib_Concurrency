@@ -181,7 +181,7 @@ namespace NMib::NConcurrency
 			DMibDelegatedActorImplementation(CDistributedActorTrustManager::CInternal);
 		};
 
-		CInternal(CDistributedActorTrustManager *_pThis, TCActor<ICDistributedActorTrustManagerDatabase> const &_Database, COptions &&_Options);
+		CInternal(DMibOwnActor CDistributedActorTrustManager *_pThis, TCActor<ICDistributedActorTrustManagerDatabase> const &_Database, COptions &&_Options);
 		~CInternal();
 
 		TCFuture<void> f_Init();
@@ -204,7 +204,7 @@ namespace NMib::NConcurrency
 		NStr::CStr f_TranslateHostname(NStr::CStr const &_Hostname) const;
 
 		NStorage::TCSharedPointer<bool> m_pDestroyed = fg_Construct(false);
-		CDistributedActorTrustManager *m_pThis;
+		DMibOwnActor CDistributedActorTrustManager *m_pThis;
 		TCActor<ICDistributedActorTrustManagerDatabase> m_Database;
 		NFunction::TCFunctionMovable<TCActor<CActorDistributionManager> (CActorDistributionManagerInitSettings const &_Settings)> m_fDistributionManagerFactory;
 

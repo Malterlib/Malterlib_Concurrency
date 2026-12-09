@@ -6,6 +6,7 @@
 #include <Mib/Encoding/EJson>
 #include <Mib/Encoding/JsonShortcuts>
 #include <Mib/Cryptography/Hashes/SHA>
+#include <Mib/Cryptography/RandomID>
 #include <Mib/Concurrency/ActorSequencerActor>
 #include <Mib/Concurrency/LogError>
 #include <Mib/Web/HTTP/URL>
@@ -1388,9 +1389,28 @@ namespace NMib::NConcurrency
 		NFile::CFile::fs_CreateDirectory(NFile::CFile::fs_GetPath(Path));
 		// Only allow the user to read and write these files as they contain private keys
 		NFile::EFileAttrib Attributes = NFile::EFileAttrib_UnixAttributesValid | NFile::EFileAttrib_UserRead | NFile::EFileAttrib_UserWrite;
-		CStr TempFile = Path + ".tmp";
-		NFile::CFile::fs_WriteStringToFile(TempFile, f_ToJson(_Object).f_ToString(), true, Attributes);
-		NFile::CFile::fs_AtomicReplaceFile(TempFile, Path);
+		// Processes that share a database, like the command lines of an app, can write the same file at once. Each write needs a temporary file of
+		// its own: a writer that truncates a shared temporary file after another writer moved it into place leaves the file empty or partly written.
+		CStr TempFile = "{}.{}.tmp"_f << Path << NCryptography::fg_FastRandomID();
+		try
+		{
+			NFile::CFile::fs_WriteStringToFile(TempFile, f_ToJson(_Object).f_ToString(), true, Attributes);
+			NFile::CFile::fs_AtomicReplaceFile(TempFile, Path);
+		}
+		catch (NException::CException const &)
+		{
+			try
+			{
+				if (NFile::CFile::fs_FileExists(TempFile))
+					NFile::CFile::fs_DeleteFile(TempFile);
+			}
+			catch (NException::CException const &_Exception)
+			{
+				DMibLogWithCategory(Mib/Concurrency/Trust, Error, "Failed to remove temporary trust database file '{}': {}", TempFile, _Exception.f_GetErrorStr());
+			}
+
+			throw;
+		}
 	}
 
 	CDistributedActorTrustManager_Address CJsonDirectoryStore::f_DecodeAddress(CEJsonSorted const &_Json, CStr const &_Name) const

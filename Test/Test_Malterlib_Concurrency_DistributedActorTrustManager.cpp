@@ -786,6 +786,109 @@ namespace NTestTrustManager
 					)
 				;
 			};
+			DMibTestSuite("Json Directory Database Shared Writes") -> TCFuture<void>
+			{
+				// Processes that share a database, like the command lines of an app, write the same files at the same time.
+				// Each instance stands in for such a process: instances write on blocking actors of their own.
+				CStr BaseDirectory = NFile::CFile::fs_GetProgramDirectory() / "TestTrustManager/JsonDirectoryDatabaseSharedWrites";
+				fg_TestAddCleanupPath(BaseDirectory);
+
+				{
+					auto BlockingActorCheckout = fg_BlockingActor();
+					co_await
+						(
+							g_Dispatch(BlockingActorCheckout) / [BaseDirectory]
+							{
+								if (NFile::CFile::fs_FileExists(BaseDirectory))
+									NFile::CFile::fs_DeleteDirectoryRecursive(BaseDirectory);
+							}
+						)
+						.f_Timeout(gs_Timeout, "Timed out removing the database directory")
+					;
+				}
+
+				constexpr umint c_nInstances = 8;
+				constexpr umint c_nWrites = 25;
+
+				TCVector<TCActor<ICDistributedActorTrustManagerDatabase>> Databases;
+				for (umint iInstance = 0; iInstance < c_nInstances; ++iInstance)
+					Databases.f_Insert(fg_ConstructActor<CDistributedActorTrustManagerDatabase_JsonDirectory>(BaseDirectory));
+
+				TCFutureVector<ICDistributedActorTrustManagerDatabase::CBasicConfig> BasicConfigResults;
+				for (auto &Database : Databases)
+					Database(&ICDistributedActorTrustManagerDatabase::f_GetBasicConfig) > BasicConfigResults;
+
+				co_await fg_AllDone(BasicConfigResults).f_Timeout(gs_Timeout, "Timed out getting basic configs");
+
+				CDistributedActorTrustManager_Address Address;
+				Address.m_URL = "wss://[UNIX(666):/SharedWrites.sock]/";
+
+				ICDistributedActorTrustManagerDatabase::CClientConnection ClientConnection;
+				ClientConnection.m_LastFriendlyName = "Server Initial";
+				co_await Databases[0](&ICDistributedActorTrustManagerDatabase::f_AddClientConnection, Address, ClientConnection).f_Timeout(gs_Timeout, "Timed out adding client connection");
+
+				TCFutureVector<void> WriteResults;
+				for (umint iWrite = 0; iWrite < c_nWrites; ++iWrite)
+				{
+					for (umint iInstance = 0; iInstance < c_nInstances; ++iInstance)
+					{
+						ClientConnection.m_LastFriendlyName = "Server {} {}"_f << iInstance << iWrite;
+						Databases[iInstance](&ICDistributedActorTrustManagerDatabase::f_SetClientConnection, Address, fg_TempCopy(ClientConnection)) > WriteResults;
+					}
+				}
+
+				co_await fg_AllDone(WriteResults).f_Timeout(gs_Timeout, "Timed out writing client connections");
+
+				// The reads follow the writes: on Windows a read by path can miss a file while another process replaces it.
+				TCFutureVector<ICDistributedActorTrustManagerDatabase::CClientConnection> ReadResults;
+				for (auto &Database : Databases)
+					Database(&ICDistributedActorTrustManagerDatabase::f_GetClientConnection, Address) > ReadResults;
+
+				auto ReadConnections = co_await fg_AllDone(ReadResults).f_Timeout(gs_Timeout, "Timed out reading client connections");
+
+				// Every instance writes its rounds in order, so the file holds the last round of one of them.
+				CStr LastRoundSuffix = " {}"_f << (c_nWrites - 1);
+				umint nUnexpectedReads = 0;
+				for (auto &ReadConnection : ReadConnections)
+				{
+					if
+					(
+						!ReadConnection.m_LastFriendlyName.f_StartsWith("Server ")
+						|| !ReadConnection.m_LastFriendlyName.f_EndsWith(LastRoundSuffix)
+						|| ReadConnection.m_LastFriendlyName != ReadConnections[0].m_LastFriendlyName
+					)
+					{
+						++nUnexpectedReads;
+					}
+				}
+
+				DMibExpect(nUnexpectedReads, ==, 0u);
+
+				auto Connections = co_await Databases[0]
+					(&ICDistributedActorTrustManagerDatabase::f_EnumClientConnections, false)
+					.f_Timeout(gs_Timeout, "Timed out enumerating client connections")
+				;
+
+				DMibExpect(Connections.f_GetLen(), ==, 1u);
+				DMibExpectTrue(Connections.f_FindEqual(Address) != nullptr);
+
+				{
+					auto BlockingActorCheckout = fg_BlockingActor();
+					auto Files = co_await
+						(
+							g_Dispatch(BlockingActorCheckout) / [BaseDirectory]
+							{
+								return NFile::CFile::fs_FindFiles(BaseDirectory / "ClientConnections/*");
+							}
+						)
+						.f_Timeout(gs_Timeout, "Timed out listing client connection files")
+					;
+
+					DMibExpect(Files.f_GetLen(), ==, 1u);
+				}
+
+				co_return {};
+			};
 		};
 	}
 

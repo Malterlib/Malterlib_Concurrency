@@ -127,6 +127,7 @@ namespace NMib::NConcurrency
 
 		TCFuture<NStr::CStr> f_StartApp(NEncoding::CEJsonSorted const _Params, TCActor<CDistiributedAppLogActor> _LogActor, EDistributedAppType _AppType);
 		DMibActorPhaseEntry(StopApp) TCFuture<void> f_StopApp();
+		TCFuture<fp64> f_GetKillHostsTimeoutOnShutdown();
 		TCFuture<CDistributedAppLogReporter::CLogReporter> f_OpenDefaultLogReporter();
 
 		void f_SetAppType(EDistributedAppType _AppType);

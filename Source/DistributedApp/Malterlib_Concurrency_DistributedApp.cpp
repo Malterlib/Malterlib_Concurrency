@@ -1179,6 +1179,10 @@ namespace NMib::NConcurrency
 
 		CLogError LogError("Mib/Concurrency/App");
 
+		// A destroy can begin while the stop waits, when the code that runs the app gives up on the stop, and the stop then ends instead of
+		// tearing down what the destroy tears down
+		auto CheckDestroyed = co_await f_CheckDestroyedOnResume();
+
 		mp_State.m_bStoppingApp = true;
 
 		if (mp_State.m_DistributionManager)
@@ -1221,6 +1225,12 @@ namespace NMib::NConcurrency
 		DMibLogWithCategory(Mib/Concurrency/App, Info, "App interface destroyed");
 
 		co_return {};
+	}
+
+	// The app can set its timeout as it starts, so code that runs the app reads it once the start has ended
+	TCFuture<fp64> CDistributedAppActor::f_GetKillHostsTimeoutOnShutdown()
+	{
+		co_return mp_Settings.m_KillHostsTimeoutOnShutdown;
 	}
 
 	TCFuture<void> CDistributedAppActor::fp_Destroy()

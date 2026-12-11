@@ -39,6 +39,11 @@ namespace NMib::NConcurrency
 		)
 		-> TCFuture<NStr::CStr>
 	{
+		// A running stop destroys the application in mp_DistributedApp after the stop hook of the one it stops, so a new one mustn't replace it
+		if (mp_bStopping)
+			co_return DMibErrorInstance(NStr::fg_Format("The in-process app '{}' is stopping", mp_Description));
+
+		TCActor<CDistributedAppActor> DistributedApp;
 		{
 			auto &ThreadLocal = fg_DistributedAppThreadLocal();
 			auto OldSettings = ThreadLocal.m_DefaultSettings;
@@ -53,6 +58,11 @@ namespace NMib::NConcurrency
 			ThreadLocal.m_DefaultAppType = EDistributedAppType_InProcess;
 			ThreadLocal.m_DefaultSettings.m_bSeparateDistributionManager = true;
 			ThreadLocal.m_DefaultSettings.m_RootDirectory = _HomeDirectory;
+
+			// The kill-hosts timeout of the application replaces the default below once its command line is set up, and again once it has started,
+			// as it can set its timeout as it starts. A stop during the launch, a manual one, is bounded by the timeout known when it begins, and at
+			// shutdown also by the deadline of the parent.
+			mp_StopTimeout = ThreadLocal.m_DefaultSettings.m_KillHostsTimeoutOnShutdown;
 
 			auto &InterfaceSettings = ThreadLocal.m_DefaultSettings.m_InterfaceSettings;
 
@@ -73,17 +83,36 @@ namespace NMib::NConcurrency
 				auto CaptureScope = co_await g_CaptureExceptions;
 				mp_DistributedApp = _fDistributedAppFactory();
 			}
+			DistributedApp = mp_DistributedApp;
 		}
+
+		// A stop that comes while the application launches stops or has destroyed it, so the launch fails instead of starting it or reporting
+		// it as started
+		auto CheckNotStopped = co_await fg_OnResume
+			(
+				[this, DistributedApp]() -> NException::CExceptionPointer
+				{
+					if (mp_bStopping || mp_DistributedApp != DistributedApp)
+						return DMibErrorInstance(NStr::fg_Format("The in-process app '{}' was stopped while it launched", mp_Description));
+
+					return {};
+				}
+			)
+		;
 
 		NEncoding::CEJsonSorted AppParams;
 		{
 			using namespace NStr;
+
+			NStorage::TCSharedPointer<fp64> pKillHostsTimeout = fg_Construct(mp_StopTimeout);
 			CDistributedAppCommandLineClient CommandLineClient = co_await mp_DistributedApp
 				(
 					&CDistributedAppActor::f_GetCommandLineClient
 					, nullptr
-					, [](NStorage::TCSharedPointer<CDistributedAppCommandLineSpecification> _pCommandLine, CDistributedAppActor_Settings _Settings) -> TCFuture<void>
+					, [pKillHostsTimeout](NStorage::TCSharedPointer<CDistributedAppCommandLineSpecification> _pCommandLine, CDistributedAppActor_Settings _Settings) -> TCFuture<void>
 					{
+						*pKillHostsTimeout = _Settings.m_KillHostsTimeoutOnShutdown;
+
 						_pCommandLine->f_GetDefaultSection().f_RegisterDirectCommand
 							(
 								{
@@ -102,6 +131,8 @@ namespace NMib::NConcurrency
 				)
 			;
 
+			mp_StopTimeout = *pKillHostsTimeout;
+
 			NContainer::TCVector<NStr::CStr> Params{"InApp", "--daemon-run-in-app"};
 
 			Params.f_Insert(fg_Move(_Params));
@@ -118,17 +149,117 @@ namespace NMib::NConcurrency
 			AppParams = fg_Move(CommandLine.m_Params);
 		}
 
-		co_return co_await mp_DistributedApp(&CDistributedAppActor::f_StartApp, fg_Move(AppParams), nullptr, EDistributedAppType_InProcess);
+		NStr::CStr HostID = co_await DistributedApp(&CDistributedAppActor::f_StartApp, fg_Move(AppParams), nullptr, EDistributedAppType_InProcess);
+		mp_StopTimeout = co_await DistributedApp(&CDistributedAppActor::f_GetKillHostsTimeoutOnShutdown);
+
+		co_return fg_Move(HostID);
+	}
+
+	// Ends the stop and destroy of the application, in f_StopApp or the destroy of this actor, by _Seconds after _Start started, also when the
+	// kill-hosts timeout of the application ends later, so that the parent fits them into its own shutdown. Set it before them: they read it when
+	// they begin.
+	TCFuture<void> CDistributedAppInProcessActor::f_SetDestroyDeadline(NTime::CStopwatch _Start, fp64 _Seconds)
+	{
+		mp_DestroyDeadlineStart = _Start;
+		mp_DestroyDeadlineSeconds = _Seconds;
+
+		co_return {};
+	}
+
+	// The application is stopped and destroyed within its kill-hosts timeout, or by the deadline of the parent when it ends earlier, so that an
+	// application whose stop hangs doesn't hold the app that runs it: the stop gets five sixths of the time and the destroy the rest, and the
+	// destroy aborts a stop that still waits. A stop that fails is only logged, as the destroy ends the application anyway. A destroy that fails
+	// or runs past the time is returned, as the application can then still hold what it uses. A destroy past the time goes on after this returns,
+	// which is safe because the application reaches this actor only through actor functors, and their calls fail once this actor is gone. The
+	// exit of the process still waits for that destroy, as for every actor: an application whose destroy never ends has a bug of its own.
+	TCFuture<void> CDistributedAppInProcessActor::f_StopApp()
+	{
+		// Overlapping calls share one stop, so that each reports the result of the teardown and the stop hook of the application runs once. A stop
+		// that began before the parent set its deadline doesn't end by it, so a call that joins it waits only until that deadline.
+		if (mp_bStopping)
+		{
+			auto StopFuture = mp_StopWaiters.f_Insert().f_Future();
+			if (mp_bStopEndsByDeadline || !mp_DestroyDeadlineStart.f_IsValid())
+				co_return co_await fg_Move(StopFuture);
+
+			// Timers need at least a millisecond
+			fp64 TimeLeft = fg_Max(mp_DestroyDeadlineSeconds - mp_DestroyDeadlineStart.f_GetTime(), fp64(0.001));
+			co_return co_await fg_Move(StopFuture).f_Timeout
+				(
+					TimeLeft
+					, NStr::fg_Format("Timed out waiting for the stop of in-process app '{}' at the deadline of the parent", mp_Description)
+				)
+			;
+		}
+
+		if (!mp_DistributedApp)
+			co_return {};
+
+		mp_bStopping = true;
+		mp_bStopEndsByDeadline = mp_DestroyDeadlineStart.f_IsValid();
+		auto StopResult = co_await fp_StopApp().f_Wrap();
+		mp_bStopping = false;
+
+		auto StopWaiters = fg_Move(mp_StopWaiters);
+		for (auto &StopWaiter : StopWaiters)
+			StopWaiter.f_SetResult(StopResult);
+
+		if (!StopResult)
+			co_return StopResult.f_GetException();
+
+		co_return {};
+	}
+
+	TCFuture<void> CDistributedAppInProcessActor::fp_StopApp()
+	{
+		using namespace NStr;
+
+		CLogError LogError("Malterlib/Concurrency/InProcessApp");
+
+		NTime::CStopwatch Stopwatch{true};
+		fp64 Timeout = mp_StopTimeout;
+		if (mp_DestroyDeadlineStart.f_IsValid())
+			Timeout = fg_Min(Timeout, mp_DestroyDeadlineSeconds - mp_DestroyDeadlineStart.f_GetTime());
+
+		// Timers need at least a millisecond
+		fp64 StopTimeout = fg_Max(Timeout - Timeout / 6.0, fp64(0.001));
+
+		// A stop past its part goes on in the application, whose destroy aborts it only after the destroy hook, as for every actor. The stop of
+		// CDistributedAppActor ends when it resumes during the destroy; a stop hook that uses what the destroy releases checks that itself with
+		// f_CheckDestroyedOnResume.
+		co_await mp_DistributedApp(&CDistributedAppActor::f_StopApp).f_Timeout(StopTimeout, "Timed out stopping in-process app '{}' after {} s"_f << mp_Description << StopTimeout).f_Wrap()
+			> LogError.f_Warning("Failed to stop distributed app")
+		;
+
+		// The destroy of this actor destroys the application at the deadline of the parent while the stop waits
+		if (!mp_DistributedApp)
+			co_return DMibErrorInstance("The in-process app '{}' was destroyed at the deadline of the parent"_f << mp_Description);
+
+		// The application stays reachable through f_Test_Command and f_RunCommandLine until its destroy begins
+		fp64 DestroyTimeout = fg_Max(Timeout - Stopwatch.f_GetTime(), fp64(0.001));
+		auto DestroyResult = co_await fg_Move(mp_DistributedApp)
+			.f_Destroy()
+			.f_Timeout(DestroyTimeout, "Timed out destroying in-process app '{}' after {} s"_f << mp_Description << DestroyTimeout)
+			.f_Wrap()
+		;
+
+		if (!DestroyResult)
+			co_return DestroyResult.f_GetException();
+
+		co_return {};
 	}
 
 	TCFuture<void> CDistributedAppInProcessActor::fp_Destroy()
 	{
-		CLogError LogError("Malterlib/Concurrency/InProcessApp");
-
-		if (mp_DistributedApp)
+		auto StopResult = co_await f_StopApp().f_Wrap();
+		if (!StopResult)
 		{
-			co_await mp_DistributedApp(&CDistributedAppActor::f_StopApp).f_Wrap() > LogError.f_Warning("Failed to stop distributed app");
-			co_await fg_Move(mp_DistributedApp).f_Destroy().f_Wrap() > LogError.f_Warning("Failed to destroy distributed app");
+			DMibLogWithCategory(Malterlib/Concurrency/InProcessApp, Warning, "Failed to destroy distributed app: {}", StopResult.f_GetExceptionStr());
+
+			// A stop that this joined and stopped waiting for at the deadline of the parent still holds the application, which is then destroyed
+			// without waiting for it, as a destroy past the time of the stop goes on after it returned
+			if (mp_DistributedApp)
+				fg_Move(mp_DistributedApp).f_Destroy() > fg_LogWarning("Malterlib/Concurrency/InProcessApp", "Failed to destroy distributed app at the deadline of the parent");
 		}
 
 		co_return {};

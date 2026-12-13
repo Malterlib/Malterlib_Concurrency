@@ -263,7 +263,6 @@ namespace NMib::NConcurrency
 				TCPromise<void> Started;
 				EExecutionPriority Priorities[EPriority_Max] = {EExecutionPriority_Normal, EExecutionPriority_Normal, EExecutionPriority_Normal};
 				CConcurrencyManager Manager(Priorities);
-				Manager.f_EnableShutdownLogging(true);
 				fg_Dispatch
 					(
 						Manager.f_GetConcurrentActor()

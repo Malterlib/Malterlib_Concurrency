@@ -1023,8 +1023,30 @@ namespace NTestTrustManager
 			auto HostID = ClientTrustManager(&CDistributedActorTrustManager::f_GetHostID).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
 			ServerTrustManager(&CDistributedActorTrustManager::f_RemoveClient, HostID).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
 
-			auto ConnectionState = ClientTrustManager(&CDistributedActorTrustManager::f_GetConnectionState).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+			// The server can finish removing the client before the client records the disconnect and error
+			CDistributedActorTrustManager::CConnectionState ConnectionState;
+			bool bTimedOut = fp_WaitForCondition
+				(
+					[&]
+					{
+						ConnectionState = ClientTrustManager(&CDistributedActorTrustManager::f_GetConnectionState).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
 
+						auto *pHost = ConnectionState.m_Hosts.f_FindAny();
+						if (!pHost)
+							return false;
+
+						auto *pAddress = pHost->m_Addresses.f_FindAny();
+						if (!pAddress || pAddress->m_States.f_GetLen() != 1)
+							return false;
+
+						auto &State = pAddress->m_States[0];
+
+						return !State.m_bConnected && !State.m_Error.f_IsEmpty();
+					}
+				)
+			;
+
+			DMibExpectFalse(bTimedOut);
 			DMibAssertFalse(ConnectionState.m_Hosts.f_IsEmpty());
 			DMibAssertFalse(ConnectionState.m_Hosts.f_FindAny()->m_Addresses.f_IsEmpty());
 

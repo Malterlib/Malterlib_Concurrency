@@ -21,7 +21,7 @@ namespace NMib::NConcurrency
 		}
 
 		NThread::CEventAutoReset DoneEvent;
-		align_cacheline NAtomic::TCAtomic<umint> nDispatched;
+		align_cacheline NAtomic::TCAtomic<umint> nDispatched = 1; // Count the caller during dispatch so the auto-reset event receives at most one signal.
 
 		NStorage::TCSharedPointer<NContainer::TCThreadSafeQueue<NFunction::TCFunction<void ()>>> pDispatchQueue = fg_Construct();
 
@@ -65,7 +65,9 @@ namespace NMib::NConcurrency
 		while (auto ToDispatch = pDispatchQueue->f_PopLIFO())
 			(*ToDispatch)();
 
-		while (nDispatched.f_Load())
+		// If a worker takes the count to zero, wait for its signal. Checking the count again could let the caller
+		// destroy DoneEvent between the worker's decrement and its call to f_Signal().
+		if (--nDispatched != 0)
 			DoneEvent.f_Wait();
 
 #ifdef DMibContractConfigure_CheckEnabled

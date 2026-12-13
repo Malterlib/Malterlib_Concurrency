@@ -533,6 +533,8 @@ namespace
 
 		void f_TestPromisePair();
 
+		void f_TestMoveAssignment();
+
 		void f_DoTests();
 
 	private:
@@ -3254,6 +3256,66 @@ namespace
 		};
 	}
 
+	void CActor_Tests::f_TestMoveAssignment()
+	{
+		DMibTestSuite("Future and Promise Assignment")
+		{
+			DMibTestCategory("Promise Move Assignment") -> TCFuture<void>
+			{
+				TCPromise<void> Promise;
+				TCFuture<void> Future = Promise.f_Future();
+
+				Promise = TCPromise<void>();
+
+				DMibAssertTrue(Future.f_IsSet());
+
+				auto Result = co_await fg_Move(Future).f_Wrap();
+
+				DMibExpectFalse(Result);
+
+				co_return {};
+			};
+
+			DMibTestCategory("Promise Copy Assignment") -> TCFuture<void>
+			{
+				TCPromise<void> Promise;
+				TCFuture<void> Future = Promise.f_Future();
+				TCPromise<void> Other;
+
+				Promise = Other;
+
+				DMibAssertTrue(Future.f_IsSet());
+
+				auto Result = co_await fg_Move(Future).f_Wrap();
+
+				DMibExpectFalse(Result);
+
+				Other.f_SetResult();
+
+				DMibExpectTrue(Promise.f_IsSet());
+
+				co_return {};
+			};
+
+			DMibTestCategory("Future Move Assignment")
+			{
+				TCSharedPointer<int32> pValue = fg_Construct(5);
+				umint nOwnReferences = pValue.f_GetRefCount();
+
+				{
+					TCPromise<TCSharedPointer<int32>> Promise;
+					TCFuture<TCSharedPointer<int32>> Future = Promise.f_Future();
+
+					Future = TCFuture<TCSharedPointer<int32>>();
+
+					Promise.f_SetResult(pValue);
+				}
+
+				DMibExpect(pValue.f_GetRefCount(), ==, nOwnReferences);
+			};
+		};
+	}
+
 	void CActor_Tests::f_DoTests()
 	{
 		f_ConstructionTests();
@@ -3262,6 +3324,7 @@ namespace
 		f_PerformanceTests();
 		f_PromiseLimits();
 		f_TestPromisePair();
+		f_TestMoveAssignment();
 	}
 
 	TCFunctionMovable<void ()> CActor_Tests::fp_GarbageCollectFunctor(bool _bGarbageCollect)

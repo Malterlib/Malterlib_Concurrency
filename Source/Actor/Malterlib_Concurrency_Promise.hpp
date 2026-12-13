@@ -194,7 +194,10 @@ namespace NMib::NConcurrency
 	template <typename t_CReturnValue>
 	TCFuture<t_CReturnValue> &TCFuture<t_CReturnValue>::operator = (TCFuture &&_Other)
 	{
+		// Releasing the old state can run destructors or callbacks that access either future. Finish the move first.
+		TCFuture Old(fg_Move(*this));
 		mp_pData = fg_Move(_Other.mp_pData);
+
 		return *this;
 	}
 
@@ -285,7 +288,11 @@ namespace NMib::NConcurrency
 	template <typename t_CReturnValue>
 	TCPromise<t_CReturnValue> &TCPromise<t_CReturnValue>::operator = (TCPromise const &_Other)
 	{
-		mp_pData = _Other.mp_pData;
+		// Releasing the last promise for an unset result can invoke the result handler inline.
+		// Finish the assignment first so the handler sees the assigned state.
+		TCPromise Copy(_Other);
+		TCPromise Old(fg_Move(*this));
+		mp_pData = fg_Move(Copy.mp_pData);
 
 		return *this;
 	}
@@ -293,6 +300,8 @@ namespace NMib::NConcurrency
 	template <typename t_CReturnValue>
 	TCPromise<t_CReturnValue> &TCPromise<t_CReturnValue>::operator = (TCPromise &&_Other)
 	{
+		// Finish the move before releasing the old state, which can invoke the result handler inline.
+		TCPromise Old(fg_Move(*this));
 		mp_pData = fg_Move(_Other.mp_pData);
 
 		return *this;

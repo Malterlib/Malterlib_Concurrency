@@ -1474,7 +1474,8 @@ namespace NMib::NConcurrency::NTest
 		bSetValue = !_bSetValueInitial;
 		co_await g_Yield;
 
-		co_return {};
+		// A normal void return here would also satisfy the caller's no-exception check.
+		co_return DMibErrorInstance("The coroutine reached its final co_return even though fg_OnResume should have ended it earlier");
 	}
 
 	TCFuture<void> CTestActor::f_TestOnResumeVoidException(bool _bSetExceptionInitial)

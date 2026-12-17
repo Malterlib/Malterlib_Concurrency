@@ -12,6 +12,7 @@
 #include <Mib/Process/Platform>
 #include <Mib/CommandLine/CommandLineImplementation>
 #include <Mib/CommandLine/Platform>
+#include <Mib/Network/Sockets/AuthenticatedUnix>
 #include <Mib/File/File>
 #include <Mib/File/ChangeNotificationActor>
 
@@ -520,13 +521,29 @@ namespace NMib::NConcurrency
 		// (when constructing its trust manager), so without this wait it would build an empty trust
 		// manager, never connect to the daemon, and time out waiting for the command line actor.
 
-		TCFuture<void> fg_WaitForConnection(NStr::CStr _ClientConnectionsGlob, NStr::CStr _WatchPath, fp64 _Timeout)
+		TCFuture<void> fg_WaitForConnection(NStr::CStr _ClientConnectionsGlob, NStr::CStr _WatchPath, bool _bAuthenticatedUnix, fp64 _Timeout)
 		{
 			auto Capture = co_await g_CaptureExceptions;
 
-			auto fHasConnection = [_ClientConnectionsGlob]() -> bool
+			auto fHasConnection = [_ClientConnectionsGlob, _bAuthenticatedUnix]() -> bool
 				{
-					return !NMib::NFile::CFile::fs_FindFiles(_ClientConnectionsGlob).f_IsEmpty();
+					auto Files = NFile::CFile::fs_FindFiles(_ClientConnectionsGlob);
+					if (Files.f_IsEmpty() || !_bAuthenticatedUnix)
+						return !Files.f_IsEmpty();
+
+					// When upgrading from TLS the daemon replaces its existing local connection.
+					// Reading the old ticket here would leave this client waiting on a revoked connection.
+					try
+					{
+						auto const &Path = Files.f_GetFirst();
+						auto const Connection = NEncoding::CEJsonSorted::fs_FromString(NFile::CFile::fs_ReadStringFromFile(Path), Path);
+
+						return Connection["Address"].f_String().f_StartsWith("wsa:");
+					}
+					catch (NException::CException const &)
+					{
+						return false;
+					}
 				}
 			;
 
@@ -837,13 +854,14 @@ namespace NMib::NConcurrency
 				// written its ticket yet counts as not running.
 				if (!_bFailIfNotRunning)
 				{
+					bool bAuthenticatedUnix = !Internal.m_Settings.m_bTLSForLocalSockets && NNetwork::fg_IsAuthenticatedUnixSupported();
 					auto BlockingActor = fg_BlockingActor();
 					(
-						g_Dispatch(BlockingActor) / [TrustDatabase, RootDir = Internal.m_Settings.m_RootDirectory] -> TCFuture<void>
+						g_Dispatch(BlockingActor) / [TrustDatabase, RootDir = Internal.m_Settings.m_RootDirectory, bAuthenticatedUnix] -> TCFuture<void>
 						{
 							CStr ClientConnectionsGlob = TrustDatabase / "ClientConnections/*.json";
 
-							co_await fg_WaitForConnection(ClientConnectionsGlob, RootDir, 10.0);
+							co_await fg_WaitForConnection(ClientConnectionsGlob, RootDir, bAuthenticatedUnix, 10.0);
 
 							co_return {};
 						}

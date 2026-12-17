@@ -9,6 +9,12 @@
 #if defined(DPlatformFamily_macOS)
 #	include <Mib/Core/PlatformSpecific/PosixErrNo>
 #	include <dispatch/dispatch.h>
+#elif defined(DPlatformFamily_Linux)
+namespace NMib::NConcurrency::NPrivate
+{
+	void fg_OSMainRunLoop_Initialize();
+	void fg_OSMainRunLoop_Dispatch(NFunction::TCFunctionMovable<void ()> &&_fFunction);
+}
 #endif
 
 namespace NMib::NConcurrency
@@ -22,8 +28,9 @@ namespace NMib::NConcurrency
 		)
 		: CDefaultActorHolder(_pConcurrencyManager, _bImmediateDelete, _Priority, fg_Move(_pDistributedActorData))
 	{
-#if defined(DPlatformFamily_macOS)
-#else
+#if defined(DPlatformFamily_Linux)
+		NPrivate::fg_OSMainRunLoop_Initialize();
+#elif !defined(DPlatformFamily_macOS)
 		DMibPDebugBreak; // Not implemented
 #endif
 	}
@@ -55,6 +62,17 @@ namespace NMib::NConcurrency
 					}
 				)
 			;
+#elif defined(DPlatformFamily_Linux)
+			NPrivate::fg_OSMainRunLoop_Dispatch
+				(
+					[pThisReference = fg_Move(pThisReference), pThis = this]
+					{
+						if (pThis->mp_Destroyed.f_Load() >= 4)
+							return;
+						pThis->fp_RunProcess(fg_ConcurrencyThreadLocal());
+					}
+				)
+			;
 #endif
 		}
 	}
@@ -67,6 +85,15 @@ namespace NMib::NConcurrency
 			(
 				dispatch_get_main_queue()
 				, ^()
+				{
+					pThis->fp_RunProcess(fg_ConcurrencyThreadLocal());
+				}
+			)
+		;
+#elif defined(DPlatformFamily_Linux)
+		NPrivate::fg_OSMainRunLoop_Dispatch
+			(
+				[pThis = TCActorHolderSharedPointer<COSMainRunLoopActorHolder>(fg_Explicit(this))]
 				{
 					pThis->fp_RunProcess(fg_ConcurrencyThreadLocal());
 				}
@@ -90,6 +117,15 @@ namespace NMib::NConcurrency
 					}
 				)
 			;
+#elif defined(DPlatformFamily_Linux)
+			NPrivate::fg_OSMainRunLoop_Dispatch
+				(
+					[pThis = TCActorHolderSharedPointer<COSMainRunLoopActorHolder>(fg_Explicit(this))]
+					{
+						pThis->fp_RunProcess(fg_ConcurrencyThreadLocal());
+					}
+				)
+			;
 #endif
 		}
 	}
@@ -104,6 +140,15 @@ namespace NMib::NConcurrency
 				(
 					dispatch_get_main_queue()
 					, ^()
+					{
+						pThis->fp_RunProcess(fg_ConcurrencyThreadLocal());
+					}
+				)
+			;
+#elif defined(DPlatformFamily_Linux)
+			NPrivate::fg_OSMainRunLoop_Dispatch
+				(
+					[pThis = TCActorHolderSharedPointer<COSMainRunLoopActorHolder>(fg_Explicit(this))]
 					{
 						pThis->fp_RunProcess(fg_ConcurrencyThreadLocal());
 					}

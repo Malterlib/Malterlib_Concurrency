@@ -20,6 +20,14 @@ namespace NMib::NConcurrency
 		void *fg_OSMainRunLoop_PushAutoreleasePool();
 		void fg_OSMainRunLoop_PopAutoreleasePool(void *_pPool);
 	}
+#elif defined(DPlatformFamily_Linux)
+	namespace NPrivate
+	{
+		void fg_OSMainRunLoop_Initialize();
+		void fg_OSMainRunLoop_Wake();
+		bool fg_OSMainRunLoop_Wait(fp64 _Timeout);
+		void fg_OSMainRunLoop_RanWork();
+	}
 #endif
 
 	namespace NPrivate
@@ -56,8 +64,9 @@ namespace NMib::NConcurrency
 	NPrivate::COSMainRunLoopWakeState::COSMainRunLoopWakeState(EOSMainRunLoopMode _Mode)
 		: m_Mode(_Mode)
 	{
-#if defined(DPlatformFamily_macOS)
-#else
+#if defined(DPlatformFamily_Linux)
+		NPrivate::fg_OSMainRunLoop_Initialize();
+#elif !defined(DPlatformFamily_macOS)
 		DMibPDebugBreak; // Not implemented
 #endif
 
@@ -112,6 +121,11 @@ namespace NMib::NConcurrency
 
 	void NPrivate::COSMainRunLoopWakeState::f_Wake()
 	{
+#ifdef DPlatformFamily_Linux
+		NPrivate::fg_OSMainRunLoop_Wake();
+		return;
+#endif
+
 		// An unconsumed wake already prevents blocking; coalesce further signals.
 		if (m_pSource->m_bPendingWake.f_Exchange(true))
 			return;
@@ -169,6 +183,13 @@ namespace NMib::NConcurrency
 
 	void COSMainRunLoop::f_Process()
 	{
+		fp_Process(false);
+	}
+
+	// Returns whether any queued function ran. One pass runs only what was queued when it started, so work that keeps queuing
+	// more cannot hold back the rest of the main loop
+	bool COSMainRunLoop::fp_Process(bool _bOnePass)
+	{
 #if DMibEnableSafeCheck > 0
 		DMibFastCheck(!mp_bProcessing); // Recursive processing is not safe
 		mp_bProcessing = true;
@@ -181,6 +202,7 @@ namespace NMib::NConcurrency
 
 		auto &ThreadLocal = fg_ConcurrencyThreadLocal();
 
+		bool bRan = false;
 		bool bDoneSomething = true;
 		while (bDoneSomething)
 		{
@@ -193,20 +215,40 @@ namespace NMib::NConcurrency
 			{
 				pEntry->f_Call(ThreadLocal);
 				bDoneSomething = true;
+				bRan = true;
 			}
+
+			if (_bOnePass)
+				break;
 		}
+
+#if defined(DPlatformFamily_Linux)
+		// A wait that is running further out on this thread counts this work as its own
+		if (bRan)
+			NPrivate::fg_OSMainRunLoop_RanWork();
+#endif
+
+		return bRan;
 	}
 
 	void COSMainRunLoop::f_WaitOnce()
 	{
 		CApplicationEventPassPool PassPool(mp_pWakeState->m_Mode);
+#if defined(DPlatformFamily_Linux)
+		bool bRan = fp_Process(true);
+#else
 		f_Process();
+#endif
 
 #if defined(DPlatformFamily_macOS)
 		if (mp_pWakeState->m_Mode == EOSMainRunLoopMode::mc_ApplicationEvents)
 			NPrivate::fg_OSMainRunLoop_WaitApplicationEvent(-1.0);
 		else
 			CFRunLoopRun();
+#elif defined(DPlatformFamily_Linux)
+		// The queued work counts as the wake, which a wait on another wrapper of the same context can have consumed. GLib
+		// still gets its turn, without blocking, so a steady stream of queued work cannot hold back user interface events
+		NPrivate::fg_OSMainRunLoop_Wait(bRan ? 0.0 : -1.0);
 #endif
 
 		mp_pWakeState->m_pSource->m_bPendingWake = false;
@@ -215,7 +257,11 @@ namespace NMib::NConcurrency
 	bool COSMainRunLoop::f_WaitOnceTimeout(fp64 _Timeout)
 	{
 		CApplicationEventPassPool PassPool(mp_pWakeState->m_Mode);
+#if defined(DPlatformFamily_Linux)
+		bool bRan = fp_Process(true);
+#else
 		f_Process();
+#endif
 
 		bool bTimedOut = false;
 #if defined(DPlatformFamily_macOS)
@@ -226,6 +272,11 @@ namespace NMib::NConcurrency
 			// A handled source must win over the deadline, including a zero-duration poll.
 			bTimedOut = CFRunLoopRunInMode(kCFRunLoopDefaultMode, _Timeout.f_Get(), true) == kCFRunLoopRunTimedOut;
 		}
+#elif defined(DPlatformFamily_Linux)
+		if (bRan)
+			NPrivate::fg_OSMainRunLoop_Wait(0.0);
+		else
+			bTimedOut = NPrivate::fg_OSMainRunLoop_Wait(_Timeout);
 #endif
 
 		mp_pWakeState->m_pSource->m_bPendingWake = false;

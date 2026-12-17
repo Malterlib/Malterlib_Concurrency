@@ -6,9 +6,12 @@
 #include <Mib/Concurrency/ConcurrencyManager>
 #include <Mib/Concurrency/RunLoop>
 #ifdef DPlatformFamily_Linux
+#	include <Mib/Concurrency/OSMainRunLoop>
+#	include <Mib/Concurrency/ActorHolderOSMainRunLoop>
 #	include <Mib/Core/PlatformSpecific/LinuxProcFS>
 #	include <Mib/File/File>
 #	include <sys/resource.h>
+#	include <dlfcn.h>
 #endif
 #ifdef DPlatformFamily_macOS
 #	include <Mib/Concurrency/OSMainRunLoop>
@@ -24,6 +27,20 @@ extern "C" void objc_autoreleasePoolPop(void *_pPool);
 
 namespace NMib::NConcurrency
 {
+#ifdef DPlatformFamily_Linux
+	namespace
+	{
+		// The main run loop runs on GLib, which a system without a desktop may not have
+		bool fg_HasGLib()
+		{
+			void *pGLib = dlopen("libglib-2.0.so.0", RTLD_LAZY | RTLD_LOCAL);
+			if (pGLib)
+				dlclose(pGLib);
+			return pGLib != nullptr;
+		}
+	}
+
+#endif
 	struct CRunLoop_Tests : NTest::CTest
 	{
 		void f_DoTests();
@@ -74,7 +91,12 @@ namespace NMib::NConcurrency
 				co_return {};
 			};
 
-#ifdef DPlatformFamily_macOS
+#ifdef DPlatformFamily_Linux
+			if (!fg_HasGLib())
+				co_return {};
+
+#endif
+#if defined(DPlatformFamily_macOS) || defined(DPlatformFamily_Linux)
 			DMibTestCategory("DistinctNativeSources")
 			{
 				NStorage::TCSharedPointer<COSMainRunLoop> pFirst = fg_Construct();
@@ -132,6 +154,35 @@ namespace NMib::NConcurrency
 				DMibExpect(bTimedOutAfterCoalescedWake, ==, true);
 
 				co_return {};
+			};
+#endif
+
+#ifdef DPlatformFamily_Linux
+			DMibTestCategory("OSMainLoopActor")
+			{
+				struct CMainLoopActor : public CActor
+				{
+					using CActorHolder = COSMainRunLoopActorHolder;
+
+					TCFuture<uint32> f_Increment(uint32 _Value)
+					{
+						co_return _Value + 1;
+					}
+				};
+
+				NStorage::TCSharedPointer<COSMainRunLoop> pLoop = fg_Construct();
+				TCActor<CMainLoopActor> Actor{fg_Construct()};
+				auto Cleanup = g_OnScopeExit / [&]
+					{
+						Actor->f_BlockDestroy(pLoop->f_ActorDestroyLoop());
+					}
+				;
+
+				uint32 Value = 0;
+				for (umint iCall = 0; iCall < 100; ++iCall)
+					Value = Actor(&CMainLoopActor::f_Increment, Value).f_CallSync(pLoop, 10.0);
+
+				DMibExpect(Value, ==, 100);
 			};
 #endif
 

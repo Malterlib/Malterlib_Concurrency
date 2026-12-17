@@ -38,10 +38,12 @@ namespace NMib::NConcurrency::NPrivate
 		{
 			fp64 ToWait = _Timeout - Stopwatch.f_GetTime();
 			if (ToWait < 0.0)
-				return true;
+				return !m_bFinished.f_Load();
 
+			// A run loop reports a timeout when its own wait found no work, while the call can have finished on another
+			// thread or in a nested wait that consumed the wake
 			if (m_pManualRunLoop->f_WaitOnceTimeout(ToWait))
-				return true;
+				return !m_bFinished.f_Load();
 		}
 
 		return false;

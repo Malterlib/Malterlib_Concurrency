@@ -243,6 +243,20 @@ Target
 					}
 				}
 			}
+			%File "Source/Actor/Malterlib_Concurrency_RunLoop_OSMain_Linux.cpp"
+			{
+				Compile
+				{
+					Disabled true
+					{
+						!PlatformFamily "Linux"
+					}
+					SearchPath += [`@(MalterlibSysRoot)/usr/include/glib-2.0`, `@(MalterlibSysRoot)/usr/lib/glib-2.0/include`]
+					{
+						!!PlatformFamily "Linux"
+					}
+				}
+			}
 		}
 		%Group "DistributedApp"
 		{

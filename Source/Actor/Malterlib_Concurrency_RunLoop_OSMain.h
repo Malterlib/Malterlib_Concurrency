@@ -33,6 +33,8 @@ namespace NMib::NConcurrency
 		NFunction::TCFunctionMovable<void (FActorQueueDispatchNoAlloc &&_fDispatch)> f_Dispatcher() override;
 
 	private:
+		bool fp_Process(bool _bOnePass);
+
 		align_cacheline CConcurrentRunQueueNonVirtualNoAlloc mp_RunQueue;
 		align_cacheline CConcurrentRunQueueNonVirtualNoAlloc::CLocalQueueData mp_RunQueueLocal;
 

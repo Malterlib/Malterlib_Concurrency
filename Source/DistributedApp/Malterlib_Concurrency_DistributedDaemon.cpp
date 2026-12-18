@@ -218,6 +218,21 @@ namespace NMib::NConcurrency
 			DaemonParams.f_SetExecutionPriority(_DistributedDaemon.m_ExecutionPriority);
 			DaemonParams.f_SetDaemonDependencies(_DistributedDaemon.m_DaemonDependencies);
 			DaemonParams.f_SetRequiresGraphicalSessionInUserMode(_DistributedDaemon.m_bRequiresGraphicalSessionInUserMode);
+			if (_DistributedDaemon.m_bRunLoopOnMainThread && _DistributedDaemon.m_pRunLoop)
+			{
+				DaemonParams.f_SetMainThreadLoop
+					(
+						[pRunLoop = _DistributedDaemon.m_pRunLoop]
+						{
+							pRunLoop->f_WaitOnce();
+						}
+						, [pRunLoop = _DistributedDaemon.m_pRunLoop]
+						{
+							pRunLoop->f_Wake();
+						}
+					)
+				;
+			}
 			NStr::CStr DaemonName = _Params["Daemon_Name"].f_String();
 			DaemonParams.f_SetDaemonName(DaemonName, DaemonName != _DistributedDaemon.m_DaemonName);
 			fg_SetDaemonOptions(DaemonParams, _Params);

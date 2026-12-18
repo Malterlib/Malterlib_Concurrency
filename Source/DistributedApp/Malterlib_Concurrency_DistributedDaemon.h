@@ -36,6 +36,7 @@ namespace NMib::NConcurrency
 		EExecutionPriority m_ExecutionPriority = EExecutionPriority_Normal;
 		NContainer::TCVector<NStr::CStr> m_DaemonDependencies;
 		bool m_bRequiresGraphicalSessionInUserMode = true;
+		bool m_bRunLoopOnMainThread = false; // While the daemon runs, its main thread runs m_pRunLoop, for actors that run on the main thread on Linux
 
 	private:
 		void fp_AddDaemonCommands(CDistributedAppCommandLineSpecification &o_CommandLine, CDistributedAppActor_Settings const &_Settings, NEncoding::CEJsonSorted &&_DaemonSettings);

@@ -551,14 +551,35 @@ namespace NMib::NConcurrency
 			if (fHasConnection())
 				co_return {};
 
+			// A daemon starting for the first time creates its directory itself. A recursive watch of a parent could cover far more,
+			// so wait for the directory before watching it. The waits share one time limit
+			NTime::CStopwatch Stopwatch{true};
+			auto fRemaining = [&]
+				{
+					return _Timeout - fp64(Stopwatch.f_GetTime());
+				}
+			;
+			// A timer needs at least a millisecond
+			constexpr fp64 c_MinimumWait = 0.001;
+			while (!NFile::CFile::fs_FileExists(_WatchPath, NFile::EFileAttrib_Directory))
+			{
+				fp64 Remaining = fRemaining();
+				if (Remaining < c_MinimumWait)
+					co_return {};
+				co_await fg_Timeout(fg_Min(fp64(0.1), Remaining));
+			}
+
+			if (fHasConnection() || fRemaining() < c_MinimumWait)
+				co_return {};
+
 			TCActor<NMib::NFile::CFileChangeNotificationActor> WatchActor = fg_ConstructActor<NMib::NFile::CFileChangeNotificationActor>();
 
 			auto CleanupWatchActor = co_await fg_AsyncDestroy(WatchActor);
 
 			TCPromiseFuturePair<void> Pair;
 
-			// Watch the (always-existing) root directory recursively (EFileChange_All includes
-			// EFileChange_Recursive) so we are notified when the daemon creates the ticket below it.
+			// Watch recursively (EFileChange_All includes EFileChange_Recursive) so we are notified when the daemon creates the
+			// ticket below the watched directory
 			auto RegisterResult = co_await WatchActor
 				(
 					&NMib::NFile::CFileChangeNotificationActor::f_RegisterForChanges
@@ -584,7 +605,14 @@ namespace NMib::NConcurrency
 
 			if (!RegisterResult)
 			{
-				DMibLogWithCategory(Mib/Concurrency/App, Warning, "Failed to watch for command line connection ticket; proceeding without waiting: {}", RegisterResult.f_GetExceptionStr());
+				DMibLogWithCategory(Mib/Concurrency/App, Warning, "Failed to watch for command line connection ticket; polling for it instead: {}", RegisterResult.f_GetExceptionStr());
+				while (!fHasConnection())
+				{
+					fp64 Remaining = fRemaining();
+					if (Remaining < c_MinimumWait)
+						break;
+					co_await fg_Timeout(fg_Min(fp64(0.1), Remaining));
+				}
 				co_return {};
 			}
 
@@ -592,9 +620,9 @@ namespace NMib::NConcurrency
 
 			// Re-check after registering: the ticket may have appeared between the fast-path check
 			// and the watch being established.
-			if (!fHasConnection())
+			if (fp64 Remaining = fRemaining(); !fHasConnection() && Remaining >= c_MinimumWait)
 			{
-				auto WaitResult = co_await fg_Move(Pair.m_Future).f_Timeout(_Timeout, "Timed out waiting for command line connection ticket").f_Wrap();
+				auto WaitResult = co_await fg_Move(Pair.m_Future).f_Timeout(Remaining, "Timed out waiting for command line connection ticket").f_Wrap();
 				if (!WaitResult)
 					DMibLogWithCategory(Mib/Concurrency/App, Warning, "Proceeding without command line connection ticket: {}", WaitResult.f_GetExceptionStr());
 			}

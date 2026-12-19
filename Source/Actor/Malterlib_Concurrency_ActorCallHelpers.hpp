@@ -811,14 +811,7 @@ namespace NMib::NConcurrency
 			auto &ConcurrencyThreadLocal = fg_ConcurrencyThreadLocal();
 			auto &PromiseThreadLocal = ConcurrencyThreadLocal.m_SystemThreadLocal.m_PromiseThreadLocal;
 
-			auto pPreviousCurrentActorCalled = PromiseThreadLocal.m_pCurrentActorCalled;
-			PromiseThreadLocal.m_pCurrentActorCalled = _pActor;
-
-			auto CleanupDebug = g_OnScopeExit / [&]
-				{
-					PromiseThreadLocal.m_pCurrentActorCalled = pPreviousCurrentActorCalled;
-				}
-			;
+			TCScopedValue SetCurrentActorCalled(PromiseThreadLocal.m_pCurrentActorCalled, _pActor);
 
 			auto Generator = (pActor->*_fMemberFunctor)(fg_CopyOrMove<tfp_CFunctionParams>(fg_Forward<tfp_CParams>(p_Params))...);
 
@@ -848,14 +841,7 @@ namespace NMib::NConcurrency
 		{
 			auto &ConcurrencyThreadLocal = fg_ConcurrencyThreadLocal();
 			auto &PromiseThreadLocal = ConcurrencyThreadLocal.m_SystemThreadLocal.m_PromiseThreadLocal;
-			auto bPreviousSupendOnInitialSuspend = PromiseThreadLocal.m_bSupendOnInitialSuspend;
-			PromiseThreadLocal.m_bSupendOnInitialSuspend = true;
-
-			auto Cleanup = g_OnScopeExit / [&]
-				{
-					PromiseThreadLocal.m_bSupendOnInitialSuspend = bPreviousSupendOnInitialSuspend;
-				}
-			;
+			TCScopedValue SetSupendOnInitialSuspend(PromiseThreadLocal.m_bSupendOnInitialSuspend, true);
 
 #if DMibEnableSafeCheck > 0
 			auto pPreviousCurrentActorCalled = PromiseThreadLocal.m_pCurrentActorCalled;
@@ -937,14 +923,7 @@ namespace NMib::NConcurrency
 		TCScopedValue SetOnResultSet(PromiseThreadLocal.m_pOnResultSet, &fOnResultSet);
 
 #if DMibEnableSafeCheck > 0
-		auto pPreviousOnResultSetConsumedBy = PromiseThreadLocal.m_pOnResultSetConsumedBy;
-		PromiseThreadLocal.m_pOnResultSetConsumedBy = nullptr;
-
-		auto CleanupOnResultSetConsumedBy = g_OnScopeExit / [&]
-			{
-				PromiseThreadLocal.m_pOnResultSetConsumedBy = pPreviousOnResultSetConsumedBy;
-			}
-		;
+		TCScopedValue SetOnResultSetConsumedBy(PromiseThreadLocal.m_pOnResultSetConsumedBy, nullptr);
 
 		PromiseThreadLocal.m_OnResultSetTypeHash = fg_GetTypeHash<CReturn>();
 #endif
@@ -962,14 +941,7 @@ namespace NMib::NConcurrency
 		}
 		else
 		{
-			auto bPreviousSupendOnInitialSuspend = PromiseThreadLocal.m_bSupendOnInitialSuspend;
-			PromiseThreadLocal.m_bSupendOnInitialSuspend = true;
-
-			auto Cleanup = g_OnScopeExit / [&]
-				{
-					PromiseThreadLocal.m_bSupendOnInitialSuspend = bPreviousSupendOnInitialSuspend;
-				}
-			;
+			TCScopedValue SetSupendOnInitialSuspend(PromiseThreadLocal.m_bSupendOnInitialSuspend, true);
 
 #if DMibEnableSafeCheck > 0
 			auto pPreviousCurrentActorCalled = PromiseThreadLocal.m_pCurrentActorCalled;
@@ -1060,14 +1032,7 @@ namespace NMib::NConcurrency
 			auto &ConcurrencyThreadLocal = fg_ConcurrencyThreadLocal();
 			auto &PromiseThreadLocal = ConcurrencyThreadLocal.m_SystemThreadLocal.m_PromiseThreadLocal;
 
-			auto pPreviousCurrentActorCalled = PromiseThreadLocal.m_pCurrentActorCalled;
-			PromiseThreadLocal.m_pCurrentActorCalled = _pActor;
-
-			auto CleanupDebug = g_OnScopeExit / [&]
-				{
-					PromiseThreadLocal.m_pCurrentActorCalled = pPreviousCurrentActorCalled;
-				}
-			;
+			TCScopedValue SetCurrentActorCalled(PromiseThreadLocal.m_pCurrentActorCalled, _pActor);
 
 			auto Generator = _fFunctionPointer(fg_CopyOrMove<tfp_CFunctionParams>(fg_Forward<tfp_CParams>(p_Params))...);
 
@@ -1097,14 +1062,7 @@ namespace NMib::NConcurrency
 		{
 			auto &ConcurrencyThreadLocal = fg_ConcurrencyThreadLocal();
 			auto &PromiseThreadLocal = ConcurrencyThreadLocal.m_SystemThreadLocal.m_PromiseThreadLocal;
-			auto bPreviousSupendOnInitialSuspend = PromiseThreadLocal.m_bSupendOnInitialSuspend;
-			PromiseThreadLocal.m_bSupendOnInitialSuspend = true;
-
-			auto Cleanup = g_OnScopeExit / [&]
-				{
-					PromiseThreadLocal.m_bSupendOnInitialSuspend = bPreviousSupendOnInitialSuspend;
-				}
-			;
+			TCScopedValue SetSupendOnInitialSuspend(PromiseThreadLocal.m_bSupendOnInitialSuspend, true);
 
 #if DMibEnableSafeCheck > 0
 			auto pPreviousCurrentActorCalled = PromiseThreadLocal.m_pCurrentActorCalled;
@@ -1186,14 +1144,7 @@ namespace NMib::NConcurrency
 		TCScopedValue SetOnResultSet(PromiseThreadLocal.m_pOnResultSet, &fOnResultSet);
 
 #if DMibEnableSafeCheck > 0
-		auto pPreviousOnResultSetConsumedBy = PromiseThreadLocal.m_pOnResultSetConsumedBy;
-		PromiseThreadLocal.m_pOnResultSetConsumedBy = nullptr;
-
-		auto CleanupOnResultSetConsumedBy = g_OnScopeExit / [&]
-			{
-				PromiseThreadLocal.m_pOnResultSetConsumedBy = pPreviousOnResultSetConsumedBy;
-			}
-		;
+		TCScopedValue SetOnResultSetConsumedBy(PromiseThreadLocal.m_pOnResultSetConsumedBy, nullptr);
 
 		PromiseThreadLocal.m_OnResultSetTypeHash = fg_GetTypeHash<CReturn>();
 #endif
@@ -1209,14 +1160,7 @@ namespace NMib::NConcurrency
 		}
 		else
 		{
-			auto bPreviousSupendOnInitialSuspend = PromiseThreadLocal.m_bSupendOnInitialSuspend;
-			PromiseThreadLocal.m_bSupendOnInitialSuspend = true;
-
-			auto Cleanup = g_OnScopeExit / [&]
-				{
-					PromiseThreadLocal.m_bSupendOnInitialSuspend = bPreviousSupendOnInitialSuspend;
-				}
-			;
+			TCScopedValue SetSupendOnInitialSuspend(PromiseThreadLocal.m_bSupendOnInitialSuspend, true);
 
 #if DMibEnableSafeCheck > 0
 			auto pPreviousCurrentActorCalled = PromiseThreadLocal.m_pCurrentActorCalled;

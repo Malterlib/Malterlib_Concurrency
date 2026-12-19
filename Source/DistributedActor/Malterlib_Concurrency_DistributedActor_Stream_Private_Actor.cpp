@@ -63,12 +63,11 @@ namespace NMib::NConcurrency
 					// this is referenced by shared pointer in fFunctor
 
 					auto &ThreadLocal = *NPrivate::fg_DistributedActorSubSystem().m_ThreadLocal;
-					auto pOldDispatchData = ThreadLocal.m_pCurrentRemoteDispatchActorData;
-					ThreadLocal.m_pCurrentRemoteDispatchActorData = static_cast<NPrivate::CDistributedActorData *>(mp_pDistributedActorData.f_Get());
-					auto Cleanup = g_OnScopeExit / [&]
-						{
-							ThreadLocal.m_pCurrentRemoteDispatchActorData = pOldDispatchData;
-						}
+					TCScopedValue SetCurrentRemoteDispatchActorData
+						(
+							ThreadLocal.m_pCurrentRemoteDispatchActorData
+							, static_cast<NPrivate::CDistributedActorData *>(mp_pDistributedActorData.f_Get())
+						)
 					;
 					fFunctor(_ThreadLocal);
 				}
@@ -91,12 +90,11 @@ namespace NMib::NConcurrency
 					// this is referenced by shared pointer in CDefaultActorHolder::fp_QueueProcess
 
 					auto &ThreadLocal = *NPrivate::fg_DistributedActorSubSystem().m_ThreadLocal;
-					auto pOldDispatchData = ThreadLocal.m_pCurrentRemoteDispatchActorData;
-					ThreadLocal.m_pCurrentRemoteDispatchActorData = static_cast<NPrivate::CDistributedActorData *>(mp_pDistributedActorData.f_Get());
-					auto Cleanup = g_OnScopeExit / [&]
-						{
-							ThreadLocal.m_pCurrentRemoteDispatchActorData = pOldDispatchData;
-						}
+					TCScopedValue SetCurrentRemoteDispatchActorData
+						(
+							ThreadLocal.m_pCurrentRemoteDispatchActorData
+							, static_cast<NPrivate::CDistributedActorData *>(mp_pDistributedActorData.f_Get())
+						)
 					;
 					fFunctor(_ThreadLocal);
 				}
@@ -114,12 +112,11 @@ namespace NMib::NConcurrency
 					// this is referenced by shared pointer in CDefaultActorHolder::fp_QueueProcess
 
 					auto &ThreadLocal = *NPrivate::fg_DistributedActorSubSystem().m_ThreadLocal;
-					auto pOldDispatchData = ThreadLocal.m_pCurrentRemoteDispatchActorData;
-					ThreadLocal.m_pCurrentRemoteDispatchActorData = static_cast<NPrivate::CDistributedActorData *>(mp_pDistributedActorData.f_Get());
-					auto Cleanup = g_OnScopeExit / [&]
-						{
-							ThreadLocal.m_pCurrentRemoteDispatchActorData = pOldDispatchData;
-						}
+					TCScopedValue SetCurrentRemoteDispatchActorData
+						(
+							ThreadLocal.m_pCurrentRemoteDispatchActorData
+							, static_cast<NPrivate::CDistributedActorData *>(mp_pDistributedActorData.f_Get())
+						)
 					;
 					Entry.f_Detach()->f_Call(_ThreadLocal);
 				}

@@ -770,13 +770,7 @@ namespace NMib::NConcurrency
 		{
 #if DMibEnableSafeCheck > 0
 
-			auto pOldDestructingActor = ThreadLocal.m_pCurrentlyDestructingActor;
-			ThreadLocal.m_pCurrentlyDestructingActor = pActor;
-			auto Cleanup = g_OnScopeExit / [&]
-				{
-					ThreadLocal.m_pCurrentlyDestructingActor = pOldDestructingActor;
-				}
-			;
+			TCScopedValue SetCurrentlyDestructingActor(ThreadLocal.m_pCurrentlyDestructingActor, pActor);
 #endif
 			pActor->self.m_pThis.f_SetBits(1);
 			pActor->fp_AbortSuspendedCoroutines();
@@ -789,13 +783,7 @@ namespace NMib::NConcurrency
 
 		if (m_pSelfReference)
 		{
-			auto pLastDestructing = ThreadLocal.m_pCurrentlyDestructingActorHolder;
-			ThreadLocal.m_pCurrentlyDestructingActorHolder = &This;
-			auto Cleanup = g_OnScopeExit / [&]
-				{
-					ThreadLocal.m_pCurrentlyDestructingActorHolder = pLastDestructing;
-				}
-			;
+			TCScopedValue SetCurrentlyDestructingActorHolder(ThreadLocal.m_pCurrentlyDestructingActorHolder, &This);
 
 			bShouldDelete = m_pSelfReference.f_Clear();
 		}

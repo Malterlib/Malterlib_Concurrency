@@ -223,14 +223,7 @@ namespace NMib::NConcurrency::NPrivate
 		auto &ThreadLocal = fg_SystemThreadLocal();
 		auto &PromiseThreadLocal = ThreadLocal.m_PromiseThreadLocal;
 
-		auto pPreviousOnResultSet = PromiseThreadLocal.m_pOnResultSet;
-		PromiseThreadLocal.m_pOnResultSet = &fOnResultSet;
-
-		auto CleanupOnResultSet = g_OnScopeExit / [&]
-			{
-				PromiseThreadLocal.m_pOnResultSet = pPreviousOnResultSet;
-			}
-		;
+		TCScopedValue SetOnResultSet(PromiseThreadLocal.m_pOnResultSet, &fOnResultSet);
 
 #	if DMibEnableSafeCheck > 0
 		auto pPreviousOnResultSetConsumedBy = PromiseThreadLocal.m_pOnResultSetConsumedBy;

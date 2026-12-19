@@ -592,13 +592,7 @@ namespace NMib::NConcurrency
 				[this]
 				{
 					auto &SuggestedEnclave = fg_DistributedAppThreadLocal().m_DefaultSettings.m_Enclave;
-					auto OldEnclave = SuggestedEnclave;
-					SuggestedEnclave = NStr::CStr{};
-					auto Cleanup = g_OnScopeExit / [&]
-						{
-							SuggestedEnclave = OldEnclave;
-						}
-					;
+					TCScopedValue SetSuggestedEnclave(SuggestedEnclave, NStr::CStr{});
 					m_AppActor = mp_fActorFactory();
 					return m_AppActor;
 				}

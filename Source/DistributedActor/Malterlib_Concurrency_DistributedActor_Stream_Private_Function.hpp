@@ -338,24 +338,10 @@ namespace NMib::NConcurrency
 #endif
 					;
 
-					auto pPreviousOnResultSet = PromiseThreadLocal.m_pOnResultSet;
-					PromiseThreadLocal.m_pOnResultSet = &fOnResultSet;
-
-					auto CleanupOnResultSet = g_OnScopeExit / [&]
-						{
-							PromiseThreadLocal.m_pOnResultSet = pPreviousOnResultSet;
-						}
-					;
+					TCScopedValue SetOnResultSet(PromiseThreadLocal.m_pOnResultSet, &fOnResultSet);
 
 #if DMibEnableSafeCheck > 0
-					auto pPreviousOnResultSetConsumedBy = PromiseThreadLocal.m_pOnResultSetConsumedBy;
-					PromiseThreadLocal.m_pOnResultSetConsumedBy = nullptr;
-
-					auto CleanupOnResultSetConsumedBy = g_OnScopeExit / [&]
-						{
-							PromiseThreadLocal.m_pOnResultSetConsumedBy = pPreviousOnResultSetConsumedBy;
-						}
-					;
+					TCScopedValue SetOnResultSetConsumedBy(PromiseThreadLocal.m_pOnResultSetConsumedBy, nullptr);
 
 					PromiseThreadLocal.m_OnResultSetTypeHash = fg_GetTypeHash<CReturnType>();
 

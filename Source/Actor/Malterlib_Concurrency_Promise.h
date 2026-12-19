@@ -142,7 +142,7 @@ namespace NMib::NConcurrency
 
 	/// fg_OnResume accepts callables returning either CExceptionPointer or TCAsyncResult<T>
 	template <typename tf_FOnResume>
-	auto fg_OnResume(tf_FOnResume &&_fOnResume);
+	auto fg_OnResume(DMibReturnsPart() tf_FOnResume &&_fOnResume);
 
 	struct CFutureCoroutineContext
 	{
@@ -223,7 +223,7 @@ namespace NMib::NConcurrency
 		CFinalAwaiter final_suspend() noexcept;
 
 		template <typename tf_CThis, ECoroutineFlag tf_Flags>
-		decltype(auto) await_transform(TCFutureForwardThis<tf_CThis, tf_Flags> &&_MoveThis);
+		decltype(auto) await_transform(DMibForwardsArgument TCFutureForwardThis<tf_CThis, tf_Flags> &&_MoveThis);
 
 		CSuspendNever await_transform(ECoroutineFlag _Flags);
 
@@ -232,7 +232,7 @@ namespace NMib::NConcurrency
 
 		TCFutureAwaiter<void, true, CVoidTag> await_transform(CAsyncDestroyHelper _Helper);
 		TCFutureAwaiter<NContainer::TCVector<TCAsyncResult<void>>, true, CVoidTag> await_transform(CAsyncDestroyHelperNoUnWrap _Helper);
-		CFutureCoroutineContextOnResumeScopeAwaiter &&await_transform(CFutureCoroutineContextOnResumeScopeAwaiter &&_Awaiter) noexcept;
+		CFutureCoroutineContextOnResumeScopeAwaiter &&await_transform(DMibForwardsArgument CFutureCoroutineContextOnResumeScopeAwaiter &&_Awaiter) noexcept;
 
 		void unhandled_exception();
 
@@ -244,7 +244,7 @@ namespace NMib::NConcurrency
 		FDeliverResult f_PrepareResult(FKeepaliveSetResult *_fSetResult, TCActor<CActor> &&_Actor);
 
 		template <typename tf_CAwaitable>
-		decltype(auto) await_transform(tf_CAwaitable &&_Awaitable);
+		decltype(auto) await_transform(DMibForwardsArgument tf_CAwaitable &&_Awaitable);
 
 		void f_Suspend(CSystemThreadLocal &_ThreadLocal, bool _bAddToActor)
 #if DMibEnableSafeCheck <= 0
@@ -330,13 +330,13 @@ namespace NMib::NConcurrency
 		constexpr bool await_ready() const noexcept;
 		template <typename tf_CCoroutineContext>
 		bool await_suspend(TCCoroutineHandle<tf_CCoroutineContext> &&_Handle);
-		CCoroutineOnResumeScope await_resume() noexcept;
+		DMibReturnsPart() CCoroutineOnResumeScope await_resume() noexcept;
 
 	private:
 		friend struct CFutureCoroutineContext;
 
 		template <typename tf_FOnResume>
-		friend auto fg_OnResume(tf_FOnResume &&_fOnResume);
+		friend auto fg_OnResume(DMibReturnsPart() tf_FOnResume &&_fOnResume);
 
 		CFutureCoroutineContextOnResumeScopeAwaiter(NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume);
 
@@ -451,7 +451,7 @@ namespace NMib::NConcurrency::NPrivate
 		using CFutureCoroutineContext::await_transform;
 
 		template <typename tf_CReturnType>
-		CFutureCoroutineContextOnResumeScopeAwaiter &&await_transform(TCFutureCoroutineContextOnResumeScopeAwaiter<tf_CReturnType> &&_Awaiter);
+		CFutureCoroutineContextOnResumeScopeAwaiter &&await_transform(DMibForwardsArgument TCFutureCoroutineContextOnResumeScopeAwaiter<tf_CReturnType> &&_Awaiter);
 
 		CAccessCoroutineAwaiter await_transform(CAccessCoroutine _Coroutine);
 
@@ -1005,7 +1005,7 @@ namespace NMib::NConcurrency
 		CNoUnwrapAsyncResult f_Wrap() &&;
 		auto operator co_await () &&;
 
-		NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnValue>> const &f_Unsafe_PromiseData() const;
+		DMibReturnsPart() NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnValue>> const &f_Unsafe_PromiseData() const;
 		NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnValue>> &&f_Unsafe_MovePromiseData() &&;
 
 #if DMibEnableSafeCheck > 0
@@ -1101,7 +1101,7 @@ namespace NMib::NConcurrency
 		mark_no_coroutine_debug TCFuture<t_CReturnValue> f_MoveFutureConsumed();
 		mark_no_coroutine_debug TCFuture<t_CReturnValue> f_MoveFutureConsumedResultSet();
 
-		NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnValue>> const &f_Unsafe_PromiseData() const;
+		DMibReturnsPart() NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnValue>> const &f_Unsafe_PromiseData() const;
 
 		mark_no_coroutine_debug TCFuture<t_CReturnValue> operator <<= (CVoidTag const &_Void);
 		mark_no_coroutine_debug TCFuture<t_CReturnValue> operator <<= (TCFuture<t_CReturnValue> &&_Future);

@@ -300,7 +300,8 @@ namespace NMib::NConcurrency::NPrivate
 
 	template <typename t_CReturnType>
 	template <typename tf_CReturnType>
-	CFutureCoroutineContextOnResumeScopeAwaiter &&TCFutureCoroutineContextShared<t_CReturnType>::await_transform(TCFutureCoroutineContextOnResumeScopeAwaiter<tf_CReturnType> &&_Awaiter)
+	auto TCFutureCoroutineContextShared<t_CReturnType>::await_transform(DMibForwardsArgument TCFutureCoroutineContextOnResumeScopeAwaiter<tf_CReturnType> &&_Awaiter)
+		-> CFutureCoroutineContextOnResumeScopeAwaiter &&
 	{
 		static_assert(NTraits::cIsSame<t_CReturnType, tf_CReturnType>, "fg_OnResume TCAsyncResult type must match coroutine return type");
 

@@ -53,7 +53,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CThis, ECoroutineFlag tf_Flags>
-	inline decltype(auto) CFutureCoroutineContext::await_transform(TCFutureForwardThis<tf_CThis, tf_Flags> &&_MoveThis)
+	inline decltype(auto) CFutureCoroutineContext::await_transform(DMibForwardsArgument TCFutureForwardThis<tf_CThis, tf_Flags> &&_MoveThis)
 	{
 		DMibFastCheck(m_Flags & ECoroutineFlag_UnsafeThisPointer); // You don't need to move this
 
@@ -70,7 +70,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CAwaitable>
-	inline decltype(auto) CFutureCoroutineContext::await_transform(tf_CAwaitable &&_Awaitable)
+	inline decltype(auto) CFutureCoroutineContext::await_transform(DMibForwardsArgument tf_CAwaitable &&_Awaitable)
 	{
 		return fg_Forward<tf_CAwaitable>(_Awaitable);
 	}

@@ -934,14 +934,7 @@ namespace NMib::NConcurrency
 		auto &ConcurrencyThreadLocal = fg_ConcurrencyThreadLocal();
 		auto &PromiseThreadLocal = ConcurrencyThreadLocal.m_SystemThreadLocal.m_PromiseThreadLocal;
 
-		auto pPreviousOnResultSet = PromiseThreadLocal.m_pOnResultSet;
-		PromiseThreadLocal.m_pOnResultSet = &fOnResultSet;
-
-		auto CleanupOnResultSet = g_OnScopeExit / [&]
-			{
-				PromiseThreadLocal.m_pOnResultSet = pPreviousOnResultSet;
-			}
-		;
+		TCScopedValue SetOnResultSet(PromiseThreadLocal.m_pOnResultSet, &fOnResultSet);
 
 #if DMibEnableSafeCheck > 0
 		auto pPreviousOnResultSetConsumedBy = PromiseThreadLocal.m_pOnResultSetConsumedBy;
@@ -1190,14 +1183,7 @@ namespace NMib::NConcurrency
 		auto &ConcurrencyThreadLocal = fg_ConcurrencyThreadLocal();
 		auto &PromiseThreadLocal = ConcurrencyThreadLocal.m_SystemThreadLocal.m_PromiseThreadLocal;
 
-		auto pPreviousOnResultSet = PromiseThreadLocal.m_pOnResultSet;
-		PromiseThreadLocal.m_pOnResultSet = &fOnResultSet;
-
-		auto CleanupOnResultSet = g_OnScopeExit / [&]
-			{
-				PromiseThreadLocal.m_pOnResultSet = pPreviousOnResultSet;
-			}
-		;
+		TCScopedValue SetOnResultSet(PromiseThreadLocal.m_pOnResultSet, &fOnResultSet);
 
 #if DMibEnableSafeCheck > 0
 		auto pPreviousOnResultSetConsumedBy = PromiseThreadLocal.m_pOnResultSetConsumedBy;

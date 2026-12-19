@@ -466,7 +466,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FToDispatch, typename ...tfp_CParams>
-	inline_always auto fg_Dispatch(TCWeakActor<> const &_Actor, tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
+	inline_always auto fg_Dispatch(TCWeakActor<> const &_Actor, DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
 	{
 		using FFunctionType = NTraits::TCRemoveReference<tf_FToDispatch>;
 

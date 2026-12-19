@@ -13,7 +13,7 @@ namespace NMib::NConcurrency
 		struct CThisActor
 		{
 			template <typename tf_FFunction>
-			auto operator / (tf_FFunction &&_fFunction) const;
+			auto operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const;
 
 			template <typename tf_FFunction, typename ...tfp_CCallParams>
 			auto f_Invoke(tf_FFunction &&_fFunction, tfp_CCallParams && ...p_CallParams) const;

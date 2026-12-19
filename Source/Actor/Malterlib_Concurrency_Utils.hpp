@@ -546,7 +546,13 @@ namespace NMib::NConcurrency
 	namespace NPrivate
 	{
 		template <bool tf_bDirect, typename tf_CActor, typename tf_FToDispatch, typename ...tfp_CFunctionParams, typename ...tfp_CParams>
-		inline_always auto fg_DispatchGenericImpl(NMeta::TCTypeList<tfp_CFunctionParams...> _TypeList, tf_CActor &&_Actor, tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
+		inline_always auto fg_DispatchGenericImpl
+			(
+				NMeta::TCTypeList<tfp_CFunctionParams...> _TypeList
+				, tf_CActor &&_Actor
+				, DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch
+				, tfp_CParams && ...p_Params
+			)
 		{
 			using CActorDereferenced = NTraits::TCRemoveReference<tf_CActor>;
 			using CCallActor = NTraits::TCCopyQualifiersAndReference
@@ -652,7 +658,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CActor, typename tf_FToDispatch, typename ...tfp_CParams>
-	inline_always auto fg_Dispatch(TCActor<tf_CActor> const &_Actor, tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
+	inline_always auto fg_Dispatch(TCActor<tf_CActor> const &_Actor, DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
 	{
 		using FFunctionType = NTraits::TCRemoveReference<tf_FToDispatch>;
 
@@ -667,7 +673,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CActor, typename tf_FToDispatch, typename ...tfp_CParams>
-	inline_always auto fg_Dispatch(TCActor<tf_CActor> &&_Actor, tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
+	inline_always auto fg_Dispatch(TCActor<tf_CActor> &&_Actor, DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
 	{
 		using FFunctionType = NTraits::TCRemoveReference<tf_FToDispatch>;
 
@@ -682,7 +688,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FToDispatch, typename ...tfp_CParams>
-	inline_always auto fg_DirectDispatch(tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
+	inline_always auto fg_DirectDispatch(DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch, tfp_CParams && ...p_Params)
 	{
 		using FFunctionType = NTraits::TCRemoveReference<tf_FToDispatch>;
 
@@ -697,13 +703,13 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FToDispatch>
-	inline_always auto fg_Dispatch(tf_FToDispatch &&_fDispatch)
+	inline_always auto fg_Dispatch(DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch)
 	{
 		return NPrivate::fg_DispatchGenericImpl<false>(NMeta::TCTypeList<>(), fg_CurrentActor(), fg_Forward<tf_FToDispatch>(_fDispatch));
 	}
 
 	template <typename tf_FToDispatch>
-	inline_always auto fg_ConcurrentDispatch(tf_FToDispatch &&_fDispatch)
+	inline_always auto fg_ConcurrentDispatch(DMibRunsGivenFunctionBeforeCompletion tf_FToDispatch &&_fDispatch)
 	{
 		return NPrivate::fg_DispatchGenericImpl<false>(NMeta::TCTypeList<>(), fg_ConcurrentActor(), fg_Forward<tf_FToDispatch>(_fDispatch));
 	}
@@ -711,7 +717,7 @@ namespace NMib::NConcurrency
 	namespace NPrivate
 	{
 		template <typename tf_FFunction>
-		inline_always auto CThisActor::operator / (tf_FFunction &&_fFunction) const
+		inline_always auto CThisActor::operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const
 		{
 			return NPrivate::fg_DispatchGenericImpl<true>(NMeta::TCTypeList<>(), fg_CurrentActor(), fg_Forward<tf_FFunction>(_fFunction));
 		}
@@ -830,7 +836,7 @@ namespace NMib::NConcurrency
 		}
 
 		template <typename tf_FFunction>
-		inline_always auto operator / (tf_FFunction &&_fFunction) const
+		inline_always auto operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const
 		{
 			return NPrivate::fg_DispatchGenericImpl<false>(NMeta::TCTypeList<>(), m_Actor, fg_Forward<tf_FFunction>(_fFunction));
 		}
@@ -846,7 +852,7 @@ namespace NMib::NConcurrency
 		}
 
 		template <typename tf_FFunction>
-		inline_always auto operator / (tf_FFunction &&_fFunction) const
+		inline_always auto operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const
 		{
 			return NPrivate::fg_DispatchGenericImpl<false>(NMeta::TCTypeList<>(), m_Actor, fg_Forward<tf_FFunction>(_fFunction));
 		}
@@ -857,7 +863,7 @@ namespace NMib::NConcurrency
 	struct CDispatchHelper
 	{
 		template <typename tf_FFunction>
-		inline_always auto operator / (tf_FFunction &&_fFunction) const
+		inline_always auto operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const
 		{
 			return NPrivate::fg_DispatchGenericImpl<false>(NMeta::TCTypeList<>(), fg_CurrentActor(), fg_Forward<tf_FFunction>(_fFunction));
 		}
@@ -949,7 +955,7 @@ namespace NMib::NConcurrency
 	struct CConcurrentDispatchHelper
 	{
 		template <typename tf_FFunction>
-		inline_always auto operator / (tf_FFunction &&_fFunction) const
+		inline_always auto operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const
 		{
 			return NPrivate::fg_DispatchGenericImpl<false>(NMeta::TCTypeList<>(), fg_ConcurrentActor(), fg_Forward<tf_FFunction>(_fFunction));
 		}
@@ -960,7 +966,7 @@ namespace NMib::NConcurrency
 	struct CDirectDispatchHelper
 	{
 		template <typename tf_FFunction>
-		inline_always auto operator / (tf_FFunction &&_fFunction) const
+		inline_always auto operator / (DMibRunsGivenFunctionBeforeCompletion tf_FFunction &&_fFunction) const
 		{
 			return NPrivate::fg_DispatchGenericImpl<true>(NMeta::TCTypeList<>(), fg_CurrentActor(), fg_Forward<tf_FFunction>(_fFunction));
 		}

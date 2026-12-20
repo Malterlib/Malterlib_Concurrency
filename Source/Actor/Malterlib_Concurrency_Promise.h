@@ -722,10 +722,10 @@ namespace NMib::NConcurrency::NPrivate
 		bool f_IsSet() const;
 		bool f_IsDiscarded() const;
 
-		void f_ReportNothingSetAtExit();
-		void f_ReportNothingSet();
-		void f_OnResult();
-		void f_OnResultRelaxed();
+		DMibReplacesHeldValue void f_ReportNothingSetAtExit();
+		DMibReplacesHeldValue void f_ReportNothingSet();
+		DMibReplacesHeldValue void f_OnResult();
+		DMibReplacesHeldValue void f_OnResultRelaxed();
 		void f_OnResultNoClear();
 
 		void f_SetResult();
@@ -914,7 +914,7 @@ namespace NMib::NConcurrency
 
 		struct CNoUnwrapAsyncResult
 		{
-			auto operator co_await () &&;
+			DMibReturnsReachable() auto operator co_await () &&;
 
 			TCFuture *m_pWrapped;
 		};
@@ -1192,7 +1192,7 @@ namespace NMib::NConcurrency
 	{
 		struct CNoUnwrapAsyncResult
 		{
-			auto operator co_await () &&;
+			DMibReturnsReachable() auto operator co_await () &&;
 
 			TCFutureWithExceptionTransformer *m_pWrapped;
 		};

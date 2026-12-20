@@ -172,7 +172,7 @@ namespace NMib::NConcurrency
 		using CUnwrappedType = NStorage::TCTuple<typename NPrivate::TCConvertResultTypeVoid<typename tp_CFutures::CValue>::CType...>;
 		using CWrappedType = NStorage::TCTuple<TCAsyncResult<typename tp_CFutures::CValue>...>;
 
-		TCFuturePackAwaiter(NStorage::TCTuple<tp_CFutures...> &&_Futures, t_FExceptionTransform &&_fExceptionTransform);
+		TCFuturePackAwaiter(DMibKeepsArgument NStorage::TCTuple<tp_CFutures...> &&_Futures, t_FExceptionTransform &&_fExceptionTransform);
 		~TCFuturePackAwaiter();
 
 		bool await_ready() const noexcept;
@@ -204,7 +204,7 @@ namespace NMib::NConcurrency
 	{
 		struct CNoUnwrapAsyncResult
 		{
-			auto operator co_await () &&;
+			DMibReturnsReachable() auto operator co_await () &&;
 
 			TCFuturePackWithError *m_pWrapped;
 		};
@@ -223,7 +223,7 @@ namespace NMib::NConcurrency
 	{
 		struct CNoUnwrapAsyncResult
 		{
-			auto operator co_await () &&;
+			DMibReturnsReachable() auto operator co_await () &&;
 
 			TCFuturePack *m_pWrapped;
 		};
@@ -360,7 +360,7 @@ namespace NMib::NConcurrency
 		TCReportLocalFuture(t_CFunctor &&_ToCall, TCActorInternal<t_CActor> *_pActorInternal, TCPromise<t_CRet> &&_Promise, CSystemThreadLocal &_ThreadLocal, bool _bStoreCallStates);
 		~TCReportLocalFuture();
 
-		void f_Cleanup() override;
+		DMibEndsArgument void f_Cleanup() override;
 		void f_Call(CConcurrencyThreadLocal &_ThreadLocal) override;
 		void f_CallNoDelete(CConcurrencyThreadLocal &_ThreadLocal);
 		inline_always void f_CallShared(CConcurrencyThreadLocal &_ThreadLocal);

@@ -122,9 +122,9 @@ namespace NMib::NConcurrency
 
 		template <typename ...tfp_CType>
 		void f_SetResult(tfp_CType && ...p_Result);
-		void f_SetResult(TCAsyncResult const &_Result);
-		void f_SetResult(TCAsyncResult &_Result);
-		void f_SetResult(TCAsyncResult &&_Result);
+		DMibReplacesHeldValue void f_SetResult(TCAsyncResult const &_Result);
+		DMibReplacesHeldValue void f_SetResult(TCAsyncResult &_Result);
+		DMibReplacesHeldValue void f_SetResult(TCAsyncResult &&_Result);
 		t_CType &f_PrepareResult();
 
 		template <typename tf_CStream>
@@ -164,9 +164,9 @@ namespace NMib::NConcurrency
 		mark_nodebug CVoidTag operator * ();
 
 		void f_SetResult();
-		void f_SetResult(TCAsyncResult const &_Result);
-		void f_SetResult(TCAsyncResult &_Result);
-		void f_SetResult(TCAsyncResult &&_Result);
+		DMibReplacesHeldValue void f_SetResult(TCAsyncResult const &_Result);
+		DMibReplacesHeldValue void f_SetResult(TCAsyncResult &_Result);
+		DMibReplacesHeldValue void f_SetResult(TCAsyncResult &&_Result);
 
 		template <typename tf_CStream>
 		void f_FeedWithProtocol(tf_CStream &_Stream, uint32 _ActorProtocolVersion) const;

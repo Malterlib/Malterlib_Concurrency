@@ -17,7 +17,7 @@ namespace NMib::NConcurrency
 
 		struct CNoUnwrapAsyncResult
 		{
-			TCBoundActorCallAwaiter<t_CReturn, TCBoundActorCall, false, CVoidTag> operator co_await () &&;
+			DMibReturnsReachable() TCBoundActorCallAwaiter<t_CReturn, TCBoundActorCall, false, CVoidTag> operator co_await () &&;
 
 			TCBoundActorCall *m_pWrapped;
 		};
@@ -31,7 +31,7 @@ namespace NMib::NConcurrency
 		inline_always void operator > (TCFutureMapBoundKey<tf_CKey, t_CReturn, tf_CForwardKey> &&_BoundKey) &&;
 
 		template <typename tf_FOnResult>
-		inline_always void operator > (tf_FOnResult &&_fOnResult) &&
+		DMibReplacesHeldValue inline_always void operator > (tf_FOnResult &&_fOnResult) &&
 			requires (NTraits::cIsCallableWith<tf_FOnResult, void (TCAsyncResult<t_CReturn> &&_Result)>)
 		;
 
@@ -97,13 +97,13 @@ namespace NMib::NConcurrency
 	template <typename t_CReturn, typename t_CBoundFunctor, bool t_bUnwrap, typename t_FExceptionTransform>
 	struct TCBoundActorCallAwaiter
 	{
-		TCBoundActorCallAwaiter(t_CBoundFunctor &&_BoundFunctor, t_FExceptionTransform &&_fExceptionTransform);
+		TCBoundActorCallAwaiter(DMibKeepsArgument t_CBoundFunctor &&_BoundFunctor, t_FExceptionTransform &&_fExceptionTransform);
 
 		~TCBoundActorCallAwaiter();
 
 		bool await_ready() noexcept;
 		template <typename tf_CCoroutineContext>
-		bool await_suspend(TCCoroutineHandle<tf_CCoroutineContext> &&_Handle) noexcept(NTraits::cIsSame<t_FExceptionTransform, CVoidTag>);
+		DMibReplacesHeldValue bool await_suspend(TCCoroutineHandle<tf_CCoroutineContext> &&_Handle) noexcept(NTraits::cIsSame<t_FExceptionTransform, CVoidTag>);
 		auto await_resume() noexcept;
 
 	private:

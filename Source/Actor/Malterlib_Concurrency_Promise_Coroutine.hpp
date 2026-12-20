@@ -556,7 +556,7 @@ namespace NMib::NConcurrency
 	template <typename t_CReturnType, bool t_bUnwrap, typename t_FExceptionTransform>
 	struct TCFutureAwaiter
 	{
-		TCFutureAwaiter(TCFuture<t_CReturnType> &&_Future, t_FExceptionTransform &&_fExceptionTransform)
+		TCFutureAwaiter(DMibKeepsArgument TCFuture<t_CReturnType> &&_Future, t_FExceptionTransform &&_fExceptionTransform)
 			: mp_Future(fg_Move(_Future))
 			, mp_fExceptionTransform(fg_Move(_fExceptionTransform))
 		{

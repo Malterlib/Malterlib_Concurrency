@@ -533,7 +533,7 @@ namespace NMib::NConcurrency
 	template <typename t_CReturn, typename t_CBoundFunctor, bool t_bUnwrap, typename t_FExceptionTransform>
 	TCBoundActorCallAwaiter<t_CReturn, t_CBoundFunctor, t_bUnwrap, t_FExceptionTransform>::TCBoundActorCallAwaiter
 		(
-			t_CBoundFunctor &&_BoundFunctor
+			DMibKeepsArgument t_CBoundFunctor &&_BoundFunctor
 			, t_FExceptionTransform &&_fExceptionTransform
 		)
 		: mp_BoundFunctor(fg_Move(_BoundFunctor))

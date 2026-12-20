@@ -30,7 +30,11 @@ namespace NMib::NConcurrency
 	}
 
 	template <bool t_bUnwrap, typename t_FExceptionTransform, typename ...tp_CFutures>
-	TCFuturePackAwaiter<t_bUnwrap, t_FExceptionTransform, tp_CFutures...>::TCFuturePackAwaiter(NStorage::TCTuple<tp_CFutures...> &&_Futures, t_FExceptionTransform &&_fExceptionTransform)
+	TCFuturePackAwaiter<t_bUnwrap, t_FExceptionTransform, tp_CFutures...>::TCFuturePackAwaiter
+		(
+			DMibKeepsArgument NStorage::TCTuple<tp_CFutures...> &&_Futures
+			, t_FExceptionTransform &&_fExceptionTransform
+		)
 		: mp_Futures(fg_Move(_Futures))
 		, mp_fExceptionTransform(fg_Move(_fExceptionTransform))
 	{

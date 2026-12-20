@@ -1890,7 +1890,7 @@ namespace NMib::NConcurrency::NPrivate
 	NStorage::TCSharedPointer<NPrivate::TCPromiseData<tf_CType>> fg_ConsumePromise
 		(
 			CPromiseThreadLocal &_ThreadLocal
-			, void *_pAllocation
+			, DMibConstructsInPlace void *_pAllocation
 			, int32 _RefCount
 #if DMibEnableSafeCheck > 0
 			, void const *_pConsumedBy
@@ -1951,7 +1951,7 @@ namespace NMib::NConcurrency::NPrivate
 	}
 
 	template <typename tf_CType, typename tf_CAllocator>
-	void fg_DeleteObject(tf_CAllocator &&_Allocator, TCPromiseData<tf_CType> *_pObject)
+	void fg_DeleteObject(tf_CAllocator &&_Allocator, DMibEndsArgument TCPromiseData<tf_CType> *_pObject)
 	{
 		_pObject->~TCPromiseData<tf_CType>();
 		umint Size = sizeof(TCPromiseData<tf_CType>);

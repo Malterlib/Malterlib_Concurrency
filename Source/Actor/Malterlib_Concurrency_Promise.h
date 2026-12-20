@@ -549,7 +549,7 @@ namespace NMib::NConcurrency::NPrivate
 	NStorage::TCSharedPointer<NPrivate::TCPromiseData<tf_CType>> fg_ConsumePromise
 		(
 			CPromiseThreadLocal &_ThreadLocal
-			, void *_pAllocation
+			, DMibConstructsInPlace void *_pAllocation
 			, int32 _RefCount
 #if DMibEnableSafeCheck > 0
 			, void const *_pConsumedBy
@@ -1146,7 +1146,7 @@ namespace NMib::NConcurrency
 		friend NStorage::TCSharedPointer<NPrivate::TCPromiseData<tf_CType>> NPrivate::fg_ConsumePromise
 			(
 				CPromiseThreadLocal &_ThreadLocal
-				, void *_pAllocation
+				, DMibConstructsInPlace void *_pAllocation
 				, int32 _RefCount
 #if DMibEnableSafeCheck > 0
 				, void const *_pConsumedBy

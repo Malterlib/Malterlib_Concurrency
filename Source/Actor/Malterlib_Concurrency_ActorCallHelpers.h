@@ -212,7 +212,7 @@ namespace NMib::NConcurrency
 		TCFuturePackWithError(t_CFuturePack *_pFuturePack, FExceptionTransformer &&_fTransfomer);
 
 		auto operator co_await () &&;
-		CNoUnwrapAsyncResult f_Wrap() &&;
+		DMibReturnsPart() CNoUnwrapAsyncResult f_Wrap() &&;
 
 	private:
 		t_CFuturePack *mp_pFuturePack;
@@ -252,7 +252,7 @@ namespace NMib::NConcurrency
 		auto f_CallSync(fp64 _Timeout = -1.0) &&;
 		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout = -1.0) &&;
 
-		CNoUnwrapAsyncResult f_Wrap() &&;
+		DMibReturnsPart() CNoUnwrapAsyncResult f_Wrap() &&;
 
 		auto operator co_await () &&;
 

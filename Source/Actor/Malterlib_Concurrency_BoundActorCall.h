@@ -57,7 +57,7 @@ namespace NMib::NConcurrency
 
 		TCFuture<t_CReturn> f_Timeout(fp64 _Timeout, NStr::CStr const &_TimeoutMessage, bool _bFireAtExit = true) &&;
 
-		inline_always CNoUnwrapAsyncResult f_Wrap() &&;
+		DMibReturnsPart() inline_always CNoUnwrapAsyncResult f_Wrap() &&;
 
 		TCBoundActorCallAwaiter<t_CReturn, TCBoundActorCall, true, CVoidTag> operator co_await () &&;
 

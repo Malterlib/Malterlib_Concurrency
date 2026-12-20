@@ -1002,7 +1002,7 @@ namespace NMib::NConcurrency
 
 		auto operator % (NStr::CStr const &_ErrorString) && -> TCFutureWithExceptionTransformer<t_CReturnValue, TCFuture>;
 
-		CNoUnwrapAsyncResult f_Wrap() &&;
+		DMibReturnsPart() CNoUnwrapAsyncResult f_Wrap() &&;
 		auto operator co_await () &&;
 
 		DMibReturnsPart() NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnValue>> const &f_Unsafe_PromiseData() const;
@@ -1209,7 +1209,7 @@ namespace NMib::NConcurrency
 		auto operator > (tf_CRight &&_Right) &&;
 
 		auto operator co_await () &&;
-		CNoUnwrapAsyncResult f_Wrap() &&;
+		DMibReturnsPart() CNoUnwrapAsyncResult f_Wrap() &&;
 
 		TCFuture<t_CReturnValue> f_Dispatch() &&;
 

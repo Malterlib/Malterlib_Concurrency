@@ -641,7 +641,7 @@ namespace NMib::NConcurrency::NPrivate
 			, NStr::CStr const &_Name
 #endif
 #if DMibEnableSafeCheck > 0
-			, void const *_pDebugTypeId
+			, DMibKeepsArgument void const *_pDebugTypeId
 #endif
 		)
 		: m_OnResultSet(_OnResultSet)

@@ -33,6 +33,30 @@ namespace NMib::NConcurrency
 		return f_IsDestroyed();
 	}
 
+	struct CSequencerHighCPUActor : TCActorSequencerActor<void, EPriority_NormalHighCPU>
+	{
+		CSequencerHighCPUActor();
+
+		EPriority f_QueuePriority() const;
+		EPriority f_ExpectedPriority() const;
+	};
+
+	CSequencerHighCPUActor::CSequencerHighCPUActor()
+		: TCActorSequencerActor<void, EPriority_NormalHighCPU>("HighCPU", 1)
+	{
+	}
+
+	// The queue that runs the call, not only the priority the actor records
+	EPriority CSequencerHighCPUActor::f_QueuePriority() const
+	{
+		return f_ConcurrencyManager().f_GetQueuePriority();
+	}
+
+	EPriority CSequencerHighCPUActor::f_ExpectedPriority() const
+	{
+		return f_ConcurrencyManager().f_ClampPriority(EPriority_NormalHighCPU);
+	}
+
 	struct CActorSequencer_Tests : NTest::CTest
 	{
 		void f_DoTests();
@@ -40,6 +64,26 @@ namespace NMib::NConcurrency
 
 	void CActorSequencer_Tests::f_DoTests()
 	{
+		DMibTestSuite("Priority") -> TCFuture<void>
+		{
+			TCActor<CSequencerHighCPUActor> Actor = fg_Construct();
+			auto Priority = co_await Actor(&CSequencerHighCPUActor::f_QueuePriority);
+			auto Expected = co_await Actor(&CSequencerHighCPUActor::f_ExpectedPriority);
+			DMibExpect(Priority, ==, Expected);
+
+			auto Slot = co_await Actor(&CSequencerHighCPUActor::f_Sequence);
+			auto Waiting = Actor(&CSequencerHighCPUActor::f_Sequence).f_Call();
+			auto nWaiting = co_await Actor(&CSequencerHighCPUActor::f_NumWaiting);
+			DMibExpect(nWaiting, ==, umint(1));
+
+			co_await fg_DestroySubscription(Slot);
+			auto NextSlot = co_await fg_Move(Waiting);
+			co_await fg_DestroySubscription(NextSlot);
+
+			co_await fg_Move(Actor).f_Destroy();
+			co_return {};
+		};
+
 		DMibTestSuite("Lifetime") -> TCFuture<void>
 		{
 			DMibTestCategory("SlotRetainsActor") -> TCFuture<void>

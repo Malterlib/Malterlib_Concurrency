@@ -9,7 +9,8 @@
 
 namespace NMib::NConcurrency
 {
-	template <typename t_CReturnType>
+	// t_Priority is the queue it runs on. An actor of the same priority that awaits it can then usually run it on its own thread
+	template <typename t_CReturnType, EPriority t_Priority = EPriority_Normal>
 	struct TCActorSequencerActor : public CActor
 	{
 		TCActorSequencerActor(NStr::CStr const &_Name, umint _MaxConcurrency = 1);
@@ -25,6 +26,9 @@ namespace NMib::NConcurrency
 		TCFuture<CActorSubscription> f_Sequence();
 		TCFuture<CActorSubscription> f_TrySequence(bool _bCanSkip);
 		umint f_NumWaiting() const;
+
+		static constexpr EPriority mc_Priority = t_Priority;
+		static_assert(t_Priority < EPriority_Max, "EPriority_Max counts the priorities and has no queue");
 
 	private:
 		struct CToSequenceEntry
@@ -43,7 +47,7 @@ namespace NMib::NConcurrency
 		umint mp_nRunning = 0;
 	};
 
-	template <typename t_CReturnType>
+	template <typename t_CReturnType, EPriority t_Priority = EPriority_Normal>
 	struct TCSequencer
 	{
 		TCSequencer(NStr::CStr const &_Name, umint _MaxConcurrency = 1);
@@ -55,7 +59,7 @@ namespace NMib::NConcurrency
 		TCFuture<umint> f_NumWaiting() const;
 
 	private:
-		TCActor<TCActorSequencerActor<t_CReturnType>> mp_Actor;
+		TCActor<TCActorSequencerActor<t_CReturnType, t_Priority>> mp_Actor;
 		NStr::CStr mp_Name;
 	};
 

@@ -7,21 +7,21 @@
 
 namespace NMib::NConcurrency
 {
-	template <typename t_CReturnType>
-	TCActorSequencerActor<t_CReturnType>::TCActorSequencerActor(NStr::CStr const &_Name, umint _MaxConcurrency)
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCActorSequencerActor<t_CReturnType, t_Priority>::TCActorSequencerActor(NStr::CStr const &_Name, umint _MaxConcurrency)
 		: mp_MaxConcurrency(_MaxConcurrency)
 		, mp_Name(_Name)
 	{
 	}
 
-	template <typename t_CReturnType>
-	umint TCActorSequencerActor<t_CReturnType>::f_NumWaiting() const
+	template <typename t_CReturnType, EPriority t_Priority>
+	umint TCActorSequencerActor<t_CReturnType, t_Priority>::f_NumWaiting() const
 	{
 		return mp_ToSequence.f_GetLen();
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<CActorSubscription> TCActorSequencerActor<t_CReturnType>::f_Sequence()
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<CActorSubscription> TCActorSequencerActor<t_CReturnType, t_Priority>::f_Sequence()
 	{
 		using namespace NStr;
 
@@ -57,8 +57,8 @@ namespace NMib::NConcurrency
 		co_return co_await fg_Move(Promise.m_Future);
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<CActorSubscription> TCActorSequencerActor<t_CReturnType>::f_TrySequence(bool _bCanSkip)
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<CActorSubscription> TCActorSequencerActor<t_CReturnType, t_Priority>::f_TrySequence(bool _bCanSkip)
 	{
 		if (_bCanSkip && mp_nRunning >= mp_MaxConcurrency)
 			co_return {};
@@ -66,8 +66,8 @@ namespace NMib::NConcurrency
 		co_return co_await f_Sequence();
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<t_CReturnType> TCActorSequencerActor<t_CReturnType>::f_RunSequenced(TCActorFunctorWeak<TCFuture<t_CReturnType> (CActorSubscription _DoneSubscription)> _fToSequence)
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<t_CReturnType> TCActorSequencerActor<t_CReturnType, t_Priority>::f_RunSequenced(TCActorFunctorWeak<TCFuture<t_CReturnType> (CActorSubscription _DoneSubscription)> _fToSequence)
 	{
 		using namespace NStr;
 
@@ -88,8 +88,8 @@ namespace NMib::NConcurrency
 		co_return co_await fg_Move(Promise.m_Future);
 	}
 
-	template <typename t_CReturnType>
-	TCActorSequencerActor<t_CReturnType>::~TCActorSequencerActor()
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCActorSequencerActor<t_CReturnType, t_Priority>::~TCActorSequencerActor()
 	{
 		using namespace NStr;
 
@@ -98,8 +98,8 @@ namespace NMib::NConcurrency
 		mp_ToSequence.f_Clear();
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<void> TCActorSequencerActor<t_CReturnType>::fp_Destroy()
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<void> TCActorSequencerActor<t_CReturnType, t_Priority>::fp_Destroy()
 	{
 		using namespace NStr;
 
@@ -118,8 +118,8 @@ namespace NMib::NConcurrency
 			return g_Void;
 	}
 
-	template <typename t_CReturnType>
-	void TCActorSequencerActor<t_CReturnType>::fp_ProcessSequence()
+	template <typename t_CReturnType, EPriority t_Priority>
+	void TCActorSequencerActor<t_CReturnType, t_Priority>::fp_ProcessSequence()
 	{
 		if (mp_ToSequence.f_IsEmpty() || mp_nRunning >= mp_MaxConcurrency)
 			return;
@@ -155,15 +155,15 @@ namespace NMib::NConcurrency
 		;
 	}
 
-	template <typename t_CReturnType>
-	TCSequencer<t_CReturnType>::TCSequencer(NStr::CStr const &_Name, umint _MaxConcurrency)
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCSequencer<t_CReturnType, t_Priority>::TCSequencer(NStr::CStr const &_Name, umint _MaxConcurrency)
 		: mp_Actor(fg_Construct(_Name, _MaxConcurrency))
 		, mp_Name(_Name)
 	{
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<void> TCSequencer<t_CReturnType>::f_Destroy() &&
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<void> TCSequencer<t_CReturnType, t_Priority>::f_Destroy() &&
 	{
 		using namespace NStr;
 
@@ -173,46 +173,46 @@ namespace NMib::NConcurrency
 		return DMibErrorInstance("Sequencer '{}' has been aborted"_f << mp_Name);
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<t_CReturnType> TCSequencer<t_CReturnType>::f_RunSequenced(TCActorFunctorWeak<TCFuture<t_CReturnType> (CActorSubscription _DoneSubscription)> _fToSequence)
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<t_CReturnType> TCSequencer<t_CReturnType, t_Priority>::f_RunSequenced(TCActorFunctorWeak<TCFuture<t_CReturnType> (CActorSubscription _DoneSubscription)> _fToSequence)
 	{
 		using namespace NStr;
 
 		if (mp_Actor)
-			return mp_Actor(&TCActorSequencerActor<t_CReturnType>::f_RunSequenced, fg_Move(_fToSequence));
+			return mp_Actor(&TCActorSequencerActor<t_CReturnType, t_Priority>::f_RunSequenced, fg_Move(_fToSequence));
 
 		return DMibErrorInstance("Sequencer '{}' has been aborted"_f << mp_Name);
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<CActorSubscription> TCSequencer<t_CReturnType>::f_Sequence()
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<CActorSubscription> TCSequencer<t_CReturnType, t_Priority>::f_Sequence()
 	{
 		using namespace NStr;
 
 		if (mp_Actor)
-			return mp_Actor(&TCActorSequencerActor<t_CReturnType>::f_Sequence);
+			return mp_Actor(&TCActorSequencerActor<t_CReturnType, t_Priority>::f_Sequence);
 
 		return DMibErrorInstance("Sequencer '{}' has been aborted"_f << mp_Name);
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<CActorSubscription> TCSequencer<t_CReturnType>::f_TrySequence(bool _bCanSkip)
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<CActorSubscription> TCSequencer<t_CReturnType, t_Priority>::f_TrySequence(bool _bCanSkip)
 	{
 		using namespace NStr;
 
 		if (mp_Actor)
-			return mp_Actor(&TCActorSequencerActor<t_CReturnType>::f_TrySequence, _bCanSkip);
+			return mp_Actor(&TCActorSequencerActor<t_CReturnType, t_Priority>::f_TrySequence, _bCanSkip);
 
 		return DMibErrorInstance("Sequencer '{}' has been aborted"_f << mp_Name);
 	}
 
-	template <typename t_CReturnType>
-	TCFuture<umint> TCSequencer<t_CReturnType>::f_NumWaiting() const
+	template <typename t_CReturnType, EPriority t_Priority>
+	TCFuture<umint> TCSequencer<t_CReturnType, t_Priority>::f_NumWaiting() const
 	{
 		using namespace NStr;
 
 		if (mp_Actor)
-			return mp_Actor(&TCActorSequencerActor<t_CReturnType>::f_NumWaiting);
+			return mp_Actor(&TCActorSequencerActor<t_CReturnType, t_Priority>::f_NumWaiting);
 
 		return DMibErrorInstance("Sequencer '{}' has been aborted"_f << mp_Name);
 	}

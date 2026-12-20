@@ -19,7 +19,7 @@ namespace NMib::NConcurrency
 		f_CleanupUpdateTimer(false);
 	}
 
-	void CActorDistributionManagerInternal::f_CleanupMarkInactive(CHost &_Host)
+	void CActorDistributionManagerInternal::f_CleanupMarkInactive(DMibUnlinksEntry CHost &_Host)
 	{
 		if (_Host.m_InactiveHostsLink.f_IsInList())
 			return;

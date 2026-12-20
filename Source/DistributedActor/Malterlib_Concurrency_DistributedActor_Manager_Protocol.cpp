@@ -26,7 +26,7 @@ namespace NMib::NConcurrency
 
 	auto CActorDistributionManagerInternal::fp_QueueIncomingPacket
 		(
-			CConnection *_pConnection
+			DMibUnlinksEntry CConnection *_pConnection
 			, NStorage::TCSharedPointer<NStream::CBinaryStorage const> const &_pMessage
 			, NStream::TCBinaryStreamStoragePtr<> &_Stream
 			, uint8 _Priority

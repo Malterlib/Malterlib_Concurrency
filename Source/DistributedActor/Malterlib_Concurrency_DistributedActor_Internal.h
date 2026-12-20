@@ -408,7 +408,7 @@ namespace NMib::NConcurrency
 		~CActorDistributionManagerInternal();
 
 		void f_CleanupUpdateTimer(bool _bForceUpdate);
-		void f_CleanupMarkInactive(CHost &_Host);
+		void f_CleanupMarkInactive(DMibUnlinksEntry CHost &_Host);
 
 		void f_NotifyDisconnect(CHost &_Host);
 
@@ -506,7 +506,7 @@ namespace NMib::NConcurrency
 		void fp_ScheduleSendPacketQueue(NStorage::TCSharedPointerSupportWeak<CHost> const &_pHost);
 		auto fp_QueueIncomingPacket
 			(
-				CConnection *_pConnection
+				DMibUnlinksEntry CConnection *_pConnection
 				, NStorage::TCSharedPointer<NStream::CBinaryStorage const> const &_pMessage
 				, NStream::TCBinaryStreamStoragePtr<> &_Stream
 				, uint8 _Priority

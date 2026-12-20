@@ -80,7 +80,7 @@ namespace NMib::NConcurrency
 		void f_CallTimer(CTimeMeasure &_Timer);
 		fp64 f_RegistrationTime(int64 _StartTicks) const;
 		void f_ProcessTimers();
-		void f_InsertTimerInQueue(CTimeMeasure &_Timer);
+		void f_InsertTimerInQueue(DMibUnlinksEntry CTimeMeasure &_Timer);
 
 		CTimerActor *m_pThis;
 		NContainer::TCMap<fp64, CTimeMeasure> m_RegisteredTimers;
@@ -178,7 +178,7 @@ namespace NMib::NConcurrency
 		return static_cast<CTimerActorHolder &>(*self.m_pThis.f_Get());
 	}
 
-	void CTimerActor::CInternal::f_InsertTimerInQueue(CTimeMeasure &_Timer)
+	void CTimerActor::CInternal::f_InsertTimerInQueue(DMibUnlinksEntry CTimeMeasure &_Timer)
 	{
 		_Timer.m_NextElapseLexicographic = fg_FloatToLexicographicInt(_Timer.m_NextElapse);
 		m_TimerQueue.f_Insert(_Timer);

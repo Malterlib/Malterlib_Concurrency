@@ -19,7 +19,7 @@ namespace
 	using namespace NMib::NStr;
 
 	template <typename tf_FFunctor>
-	void fg_RunOnQueue(EPriority _Priority, umint _iQueue, tf_FFunctor const &_fToRun)
+	void fg_RunOnQueue(EPriority _Priority, umint _iQueue, DMibRunsGivenFunctionToCompletion tf_FFunctor const &_fToRun)
 	{
 		NThread::CEvent Done;
 		Done.f_ResetSignaled();

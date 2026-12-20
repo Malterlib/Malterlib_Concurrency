@@ -410,7 +410,7 @@ namespace NTestTrustManager
 		void f_DoTests();
 
 	private:
-		bool fp_WaitForCondition(TCFunction<bool ()> const &_fPredicate);
+		bool fp_WaitForCondition(DMibRunsGivenFunctionInPlace TCFunction<bool ()> const &_fPredicate);
 
 		void fp_DoBasicTests
 			(
@@ -848,7 +848,7 @@ namespace NTestTrustManager
 		};
 	}
 
-	bool CDistributedActorTrustManager_Tests::fp_WaitForCondition(TCFunction<bool ()> const &_fPredicate)
+	bool CDistributedActorTrustManager_Tests::fp_WaitForCondition(DMibRunsGivenFunctionInPlace TCFunction<bool ()> const &_fPredicate)
 	{
 		bool bTimedOut = false;
 

@@ -276,7 +276,7 @@ namespace NTestTransportPerformance
 		static bool fs_BenchSchemeEnabled(CStr const &_Tag);
 
 		template <typename tf_FMeasure>
-		static void fs_MeasureSchemes(CTestPerformance &_PerfTest, tf_FMeasure const &_fMeasure);
+		static void fs_MeasureSchemes(CTestPerformance &_PerfTest, DMibRunsGivenFunctionInPlace tf_FMeasure const &_fMeasure);
 
 		template <typename tf_CClientActor>
 		static void fs_MeasurePing(CTestPerformance &_PerfTest, CActorRunLoopTestHelper &_RunLoopHelper, CStr const &_Scheme, CStr const &_SuiteTag, bool _bHighCPUServerActor);
@@ -375,7 +375,7 @@ namespace NTestTransportPerformance
 	}
 
 	template <typename tf_FMeasure>
-	void CDistributedActorTransportPerformance_Tests::fs_MeasureSchemes(CTestPerformance &_PerfTest, tf_FMeasure const &_fMeasure)
+	void CDistributedActorTransportPerformance_Tests::fs_MeasureSchemes(CTestPerformance &_PerfTest, DMibRunsGivenFunctionInPlace tf_FMeasure const &_fMeasure)
 	{
 		// wsa requires a unix socket, so the TCP loopback mode measures wss only
 		bool bTcp = fg_GetSys()->f_GetEnvironmentVariable("BenchTcp") == "1";

@@ -55,7 +55,7 @@ namespace NMib::NConcurrency
 		{
 			struct CAVLCompare_NextElapse
 			{
-				CTimeMeasure const &operator () (CTimeMeasure const &_Node) const;
+				CTimeMeasure const &operator () (DMibReturnsPart() CTimeMeasure const &_Node) const;
 			};
 
 			~CTimeMeasure();
@@ -406,7 +406,7 @@ namespace NMib::NConcurrency
 		return this <=> &_Right;
 	}
 
-	CTimerActor::CInternal::CTimeMeasure const &CTimerActor::CInternal::CTimeMeasure::CAVLCompare_NextElapse::operator () (CTimeMeasure const &_Node) const
+	CTimerActor::CInternal::CTimeMeasure const &CTimerActor::CInternal::CTimeMeasure::CAVLCompare_NextElapse::operator () (DMibReturnsPart() CTimeMeasure const &_Node) const
 	{
 		return _Node;
 	}

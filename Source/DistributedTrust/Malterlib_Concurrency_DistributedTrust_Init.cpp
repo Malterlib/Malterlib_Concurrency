@@ -379,13 +379,30 @@ namespace NMib::NConcurrency
 		{
 			auto &Address = ClientConnectionEntry.f_Key();
 			TCPromiseFuturePair<void> ConnectPromise;
+			uint64 InitialConnectID = ++m_NextInitialConnectID;
+			ClientConnectionEntry.f_Value().m_InitialConnectID = InitialConnectID;
 
 			auto ConnectionSettings = f_GetConnectionSettings(ClientConnectionEntry.f_Value());
 			ConnectionSettings.m_bRetryConnectOnFirstFailure = m_bRetryConnectOnFailureDuringInit;
 
 			m_ActorDistributionManager(&CActorDistributionManager::f_Connect, ConnectionSettings, m_InitialConnectionTimeout)
-				> [this, Address, ConnectPromise = fg_Move(ConnectPromise.m_Promise)](TCAsyncResult<CActorDistributionManager::CConnectionResult> &&_ConnectionResult)
+				> [this, Address, InitialConnectID, ConnectPromise = fg_Move(ConnectPromise.m_Promise)](TCAsyncResult<CActorDistributionManager::CConnectionResult> &&_ConnectionResult)
 				{
+					bool bRemoved = false;
+					bool bPreserveHost = false;
+					if (auto *pPreserveHost = m_RemovedInitialConnects.f_FindEqual(InitialConnectID))
+					{
+						bRemoved = true;
+						bPreserveHost = *pPreserveHost;
+						m_RemovedInitialConnects.f_Remove(pPreserveHost);
+					}
+					else if (!_ConnectionResult)
+					{
+						auto *pClientConnection = m_ClientConnections.f_FindEqual(Address);
+						if (pClientConnection && pClientConnection->m_InitialConnectID == InitialConnectID)
+							pClientConnection->m_InitialConnectID = 0;
+					}
+
 					if (!_ConnectionResult && !m_bRetryConnectOnFailureDuringInit)
 					{
 						ConnectPromise.f_SetException(fg_Move(_ConnectionResult).f_GetException());
@@ -399,9 +416,20 @@ namespace NMib::NConcurrency
 						return;
 					}
 
-					auto ConnectionMapped = m_ClientConnections(Address);
-					DMibFastCheck(!ConnectionMapped.f_WasCreated());
-					auto &ClientConnection = *ConnectionMapped;
+					// The connection can be removed, and added again, while its first connect retries. The connect is then disconnected as
+					// the removal asked, and an address added again keeps only its own connects
+					auto *pClientConnection = m_ClientConnections.f_FindEqual(Address);
+					if (bRemoved || !pClientConnection || pClientConnection->m_InitialConnectID != InitialConnectID)
+					{
+						_ConnectionResult->m_ConnectionReference.f_Disconnect(bPreserveHost)
+							> fg_LogError("Mib/Concurrency/Trust", "Failed to disconnect the first connect of a removed client connection")
+						;
+						ConnectPromise.f_SetResult();
+						return;
+					}
+
+					auto &ClientConnection = *pClientConnection;
+					ClientConnection.m_InitialConnectID = 0;
 
 					ClientConnection.m_ConnectionReferences.f_Insert(fg_Move(_ConnectionResult->m_ConnectionReference));
 					f_ApplyConnectionConcurrency(ClientConnection);

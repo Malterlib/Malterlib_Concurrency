@@ -762,6 +762,8 @@ namespace NMib::NConcurrency
 			co_return {};
 
 		pClientConnection->m_bRemoving = true;
+		if (pClientConnection->m_InitialConnectID)
+			Internal.m_RemovedInitialConnects[fg_Exchange(pClientConnection->m_InitialConnectID, 0)] = _bPreserveHost;
 
 		TCFutureVector<void> DisconnectResults;
 		for (auto &ConnectionReference : pClientConnection->m_ConnectionReferences)

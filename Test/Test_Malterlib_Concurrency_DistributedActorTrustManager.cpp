@@ -1196,6 +1196,45 @@ namespace NTestTrustManager
 			ClientTrustManager->f_BlockDestroy(RunLoopHelper.m_pRunLoop->f_ActorDestroyLoop());
 		}
 		{
+			// The client restarts while the server is not listening, so the result of its first connect from the database is handled
+			// after the connection has been removed, whether the connect failed and retries or reached the server again
+			DMibTestPath("Removed During Initial Connect");
+			CActorRunLoopTestHelper RunLoopHelper;
+
+			CState State{RunLoopHelper.m_pRunLoop, _fDatabaseFactory, _fCleanup, {}, _RootDir};
+
+			TCActor<CDistributedActorTrustManager> ServerTrustManager = State.f_CreateServerTrustManager();
+			TCActor<CDistributedActorTrustManager> ClientTrustManager = State.f_CreateClientTrustManager();
+
+			CDistributedActorTrustManager_Address ServerAddress;
+			ServerAddress.m_URL = fs_GetSocketUrl("TrustRemoveInitial", _RootDir);
+			ServerTrustManager(&CDistributedActorTrustManager::f_AddListen, ServerAddress, 0).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+
+			{
+				auto TrustTicket = ServerTrustManager(&CDistributedActorTrustManager::f_GenerateConnectionTicket, ServerAddress, nullptr, nullptr)
+					.f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout)
+				;
+				ClientTrustManager(&CDistributedActorTrustManager::f_AddClientConnection, TrustTicket.m_Ticket, gs_Timeout / 2, -1, 0).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+			}
+
+			ServerTrustManager(&CDistributedActorTrustManager::f_RemoveListen, ServerAddress).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+			ClientTrustManager->f_BlockDestroy(RunLoopHelper.m_pRunLoop->f_ActorDestroyLoop());
+
+			ClientTrustManager = State.f_CreateClientTrustManager({.m_ReconnectDelay = 1_ms, .m_bWaitForConnectionsDuringInit = false});
+			ClientTrustManager(&CDistributedActorTrustManager::f_RemoveClientConnection, ServerAddress, false).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+
+			ServerTrustManager(&CDistributedActorTrustManager::f_AddListen, ServerAddress, 0).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+
+			// Returns once the result of the first connect has been handled
+			ClientTrustManager(&CDistributedActorTrustManager::f_WaitForInitialConnection).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+
+			auto Connections = ClientTrustManager(&CDistributedActorTrustManager::f_EnumClientConnections).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+			DMibExpectTrue(Connections.f_IsEmpty());
+
+			ServerTrustManager->f_BlockDestroy(RunLoopHelper.m_pRunLoop->f_ActorDestroyLoop());
+			ClientTrustManager->f_BlockDestroy(RunLoopHelper.m_pRunLoop->f_ActorDestroyLoop());
+		}
+		{
 			DMibTestPath("Broken Connections");
 			CActorRunLoopTestHelper RunLoopHelper;
 

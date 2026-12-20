@@ -42,6 +42,7 @@ namespace NMib::NConcurrency
 			CClientConnection m_ClientConnection;
 			NContainer::TCVector<CDistributedActorConnectionReference> m_ConnectionReferences;
 			CHostState *m_pHost = nullptr;
+			uint64 m_InitialConnectID = 0; // The first connect from the database while its result is pending, otherwise 0
 			bool m_bRemoving = false;
 
 			DMibListLinkDS_Link(CConnectionState, m_Link);
@@ -235,6 +236,8 @@ namespace NMib::NConcurrency
 		NContainer::TCMap<NStr::CStr, CHostState> m_Hosts;
 		NContainer::TCMap<CDistributedActorTrustManager_Address, CConnectionState> m_ClientConnections;
 		NContainer::TCSet<CDistributedActorTrustManager_Address> m_ClientConnectionsInDatabase;
+		NContainer::TCMap<uint64, bool> m_RemovedInitialConnects; // Whether the removal of a first connect's connection preserves the host
+		uint64 m_NextInitialConnectID = 0;
 
 		NContainer::TCMap<NStr::CStr, CTicketState> m_Tickets;
 

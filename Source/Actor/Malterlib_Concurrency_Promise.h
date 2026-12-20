@@ -338,7 +338,7 @@ namespace NMib::NConcurrency
 		template <typename tf_FOnResume>
 		friend auto fg_OnResume(DMibReturnsPart() tf_FOnResume &&_fOnResume);
 
-		CFutureCoroutineContextOnResumeScopeAwaiter(NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume);
+		CFutureCoroutineContextOnResumeScopeAwaiter(DMibKeepsArgument NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume);
 
 		NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> mp_fOnResume;
 		CFutureCoroutineContext *mp_pThis = nullptr;
@@ -1232,7 +1232,7 @@ namespace NMib::NConcurrency
 
 	struct [[nodiscard("You should store the on resume scope")]] CCoroutineOnResumeScope final : public CCoroutineThreadLocalHandler
 	{
-		CCoroutineOnResumeScope(NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume);
+		CCoroutineOnResumeScope(DMibKeepsArgument NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume);
 		~CCoroutineOnResumeScope();
 		void f_Suspend() noexcept override;
 		NStorage::TCUniquePointer<ICOnResumeResult> f_Resume() noexcept override;

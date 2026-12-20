@@ -52,7 +52,7 @@ namespace NMib::NConcurrency
 		mp_fOnSuspend();
 	}
 
-	CCoroutineOnResumeScope::CCoroutineOnResumeScope(NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume)
+	CCoroutineOnResumeScope::CCoroutineOnResumeScope(DMibKeepsArgument NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume)
 		: mp_fOnResume(fg_Move(_fOnResume))
 	{
 	}
@@ -188,7 +188,10 @@ namespace NMib::NConcurrency
 		*/
 	}
 
-	CFutureCoroutineContextOnResumeScopeAwaiter::CFutureCoroutineContextOnResumeScopeAwaiter(NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume)
+	CFutureCoroutineContextOnResumeScopeAwaiter::CFutureCoroutineContextOnResumeScopeAwaiter
+		(
+			DMibKeepsArgument NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume
+		)
 		: mp_fOnResume(fg_Move(_fOnResume))
 	{
 	}

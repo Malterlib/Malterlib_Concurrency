@@ -519,7 +519,7 @@ namespace NMib::NConcurrency
 		void fp_SendPackets(CConnection *_pConnection, NContainer::TCVector<NStorage::TCSharedPointer<NStream::CBinaryStorage const>> &&_Messages, uint8 _Priority);
 		void fp_OnInvalidConnection(CConnection *_pConnection, NException::CExceptionPointer &&_pException);
 
-		bool fp_HandleProtocolIncoming(CConnection *_pConnection, NStorage::TCSharedPointer<NStream::CBinaryStorage const> const &_pMessage);
+		bool fp_HandleProtocolIncoming(DMibUnlinksEntry CConnection *_pConnection, NStorage::TCSharedPointer<NStream::CBinaryStorage const> const &_pMessage);
 		void fp_Identify(CConnection *_pConnection);
 		NStr::CStr const &fp_GetFriendlyName();
 		NContainer::TCSet<NStr::CStr> const &fp_GetAllowedNamespacesForHost(NStorage::TCSharedPointerSupportWeak<CHost> const &_pHost, bool &o_bAllowAll);

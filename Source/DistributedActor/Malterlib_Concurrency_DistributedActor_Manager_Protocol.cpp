@@ -113,7 +113,7 @@ namespace NMib::NConcurrency
 		}
 	}
 
-	bool CActorDistributionManagerInternal::fp_HandleProtocolIncoming(CConnection *_pConnection, NStorage::TCSharedPointer<NStream::CBinaryStorage const> const &_pMessage)
+	bool CActorDistributionManagerInternal::fp_HandleProtocolIncoming(DMibUnlinksEntry CConnection *_pConnection, NStorage::TCSharedPointer<NStream::CBinaryStorage const> const &_pMessage)
 	{
 		umint Length = _pMessage->f_GetTotalLength();
 		if (Length < 1)

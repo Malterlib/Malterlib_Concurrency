@@ -1088,7 +1088,7 @@ namespace NMib::NConcurrency
 		auto f_ReceiveAny() && -> NPrivate::TCPromiseReceiveAnyFunctor<TCPromise>;
 		auto f_ReceiveAnyUnwrap() && -> NPrivate::CPromiseReceiveAnyUnwrapFunctor;
 		template <typename tf_FOnEmpty>
-		void f_Abandon(tf_FOnEmpty &&_fOnEmpty);
+		void f_Abandon(DMibRunsGivenFunctionInPlace tf_FOnEmpty &&_fOnEmpty);
 		TCAsyncResult<t_CReturnValue> &&f_MoveResult();
 
 		void f_Clear();

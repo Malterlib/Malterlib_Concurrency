@@ -196,7 +196,7 @@ namespace NMib::NConcurrency
 		void f_Construct(tf_CParam &&_Param);
 
 		template <typename tf_FParam>
-		void f_ConstructFunctor(tf_FParam &&_fConstruct);
+		void f_ConstructFunctor(DMibRunsGivenFunctionInPlace tf_FParam &&_fConstruct);
 
 		TCFuture<void> f_Destroy();
 

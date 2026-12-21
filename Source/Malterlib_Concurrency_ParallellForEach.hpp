@@ -8,7 +8,7 @@
 namespace NMib::NConcurrency
 {
 	template <typename tf_CContainer, typename tf_CFunctor>
-	void fg_ParallellForEach(tf_CContainer &&_Container, tf_CFunctor &&_Functor, CThreadPool &_ThreadPool)
+	DMibUnverified void fg_ParallellForEach(tf_CContainer &&_Container, DMibRunsGivenFunctionInPlace tf_CFunctor &&_Functor, CThreadPool &_ThreadPool)
 	{
 		if (_Container.f_IsEmpty())
 			return;
@@ -32,34 +32,58 @@ namespace NMib::NConcurrency
 		{
 			auto *pValue = &Value;
 			++nDispatched;
-			pDispatchQueue->f_Push
-				(
-					[&, pValue]()
-					{
-						try
+			try
+			{
+				pDispatchQueue->f_Push
+					(
+						[&, pValue]()
 						{
-							_Functor(*pValue);
+							try
+							{
+								_Functor(*pValue);
+							}
+							catch (...)
+							{
+								DMibLock(ResultLock);
+								if (!Result.f_IsSet())
+									Result.f_SetCurrentException();
+							}
+							if (--nDispatched == 0)
+								DoneEvent.f_Signal();
 						}
-						catch (...)
+					)
+				;
+			}
+			catch (...)
+			{
+				// Not queued, so nothing calls it and nothing waits for it
+				--nDispatched;
+				DMibLock(ResultLock);
+				if (!Result.f_IsSet())
+					Result.f_SetCurrentException();
+				break;
+			}
+
+			try
+			{
+				ThreadPool.f_Dispatch
+					(
+						[pDispatchQueue]()
 						{
-							DMibLock(ResultLock);
-							if (!Result.f_IsSet())
-								Result.f_SetCurrentException();
+							while (auto ToDispatch = pDispatchQueue->f_Pop())
+								(*ToDispatch)();
 						}
-						if (--nDispatched == 0)
-							DoneEvent.f_Signal();
-					}
-				)
-			;
-			ThreadPool.f_Dispatch
-				(
-					[pDispatchQueue]()
-					{
-						while (auto ToDispatch = pDispatchQueue->f_Pop())
-							(*ToDispatch)();
-					}
-				)
-			;
+					)
+				;
+			}
+			catch (...)
+			{
+				// Queued: the loop below runs it
+				DMibLock(ResultLock);
+				if (!Result.f_IsSet())
+					Result.f_SetCurrentException();
+				break;
+			}
 		}
 
 		while (auto ToDispatch = pDispatchQueue->f_PopLIFO())

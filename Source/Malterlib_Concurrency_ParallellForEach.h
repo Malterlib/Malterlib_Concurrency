@@ -31,7 +31,7 @@ namespace NMib::NConcurrency
 	CThreadPool &fg_DefaultThreadPool();
 
 	template <typename tf_CContainer, typename tf_CFunctor>
-	void fg_ParallellForEach(tf_CContainer &&_Container, tf_CFunctor &&_Functor, CThreadPool &_ThreadPool = fg_DefaultThreadPool());
+	DMibUnverified void fg_ParallellForEach(tf_CContainer &&_Container, DMibRunsGivenFunctionInPlace tf_CFunctor &&_Functor, CThreadPool &_ThreadPool = fg_DefaultThreadPool());
 }
 
 #include "Malterlib_Concurrency_ParallellForEach.hpp"

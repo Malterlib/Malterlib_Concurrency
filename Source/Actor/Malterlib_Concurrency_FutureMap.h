@@ -41,7 +41,7 @@ namespace NMib::NConcurrency
 		bool f_IsEmpty() const;
 
 		template <typename tf_CKey>
-		auto operator [] (tf_CKey &&_Key) -> TCFutureMapBoundKey<t_CKey, t_CValue, tf_CKey &&>;
+		auto operator [] (DMibKeepsArgument tf_CKey &&_Key) -> TCFutureMapBoundKey<t_CKey, t_CValue, tf_CKey &&>;
 
 	private:
 		template <typename tf_CKey, typename tf_CValue>

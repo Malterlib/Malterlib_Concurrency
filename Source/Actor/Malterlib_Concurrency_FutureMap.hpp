@@ -86,7 +86,7 @@ namespace NMib::NConcurrency
 
 	template <typename t_CKey, typename t_CValue>
 	template <typename tf_CKey>
-	auto TCFutureMap<t_CKey, t_CValue>::operator [] (tf_CKey &&_Key) -> TCFutureMapBoundKey<t_CKey, t_CValue, tf_CKey &&>
+	auto TCFutureMap<t_CKey, t_CValue>::operator [] (DMibKeepsArgument tf_CKey &&_Key) -> TCFutureMapBoundKey<t_CKey, t_CValue, tf_CKey &&>
 	{
 		return {.m_This = *this, .m_Key = fg_Forward<tf_CKey>(_Key)};
 	}

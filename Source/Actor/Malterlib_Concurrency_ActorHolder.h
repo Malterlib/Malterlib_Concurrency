@@ -141,7 +141,7 @@ namespace NMib::NConcurrency
 		virtual void fp_SetDestroyResult(TCAsyncResult<void> const &_Result);
 		TCFuture<void> fp_DestroyDelegates();
 		void fp_DetachActor();
-		CActor *fp_GetActorRelaxed() const;
+		DMibReturnsReachable() CActor *fp_GetActorRelaxed() const;
 
 		static bool fsp_ScheduleActorDestroy(CActorHolder *_pActorHolder, CConcurrencyThreadLocal &_ThreadLocal);
 

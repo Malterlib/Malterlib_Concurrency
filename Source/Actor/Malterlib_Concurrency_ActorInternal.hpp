@@ -8,13 +8,13 @@ namespace NMib::NConcurrency
 	namespace NPrivate
 	{
 		template <typename tf_CActor>
-		tf_CActor *fg_GetInternalActor(TCActor<tf_CActor> const &_Actor)
+		tf_CActor *fg_GetInternalActor(DMibReturnsReachable() TCActor<tf_CActor> const &_Actor)
 		{
 			return static_cast<tf_CActor *>(_Actor->fp_GetActorRelaxed());
 		}
 
 		template <typename tf_CActor>
-		tf_CActor *fg_GetInternalActor(TCActorInternal<tf_CActor> const &_Actor)
+		tf_CActor *fg_GetInternalActor(DMibReturnsReachable() TCActorInternal<tf_CActor> const &_Actor)
 		{
 			return static_cast<tf_CActor *>(_Actor.fp_GetActorRelaxed());
 		}

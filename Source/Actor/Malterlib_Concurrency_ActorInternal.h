@@ -19,10 +19,10 @@ namespace NMib::NConcurrency
 		struct TCCallMutipleActorStorage;
 
 		template <typename tf_CActor>
-		tf_CActor *fg_GetInternalActor(TCActor<tf_CActor> const &_Actor);
+		tf_CActor *fg_GetInternalActor(DMibReturnsReachable() TCActor<tf_CActor> const &_Actor);
 
 		template <typename tf_CActor>
-		tf_CActor *fg_GetInternalActor(TCActorInternal<tf_CActor> const &_Actor);
+		tf_CActor *fg_GetInternalActor(DMibReturnsReachable() TCActorInternal<tf_CActor> const &_Actor);
 	}
 
 	struct CActorDistributionManagerInternal;
@@ -81,10 +81,10 @@ namespace NMib::NConcurrency
 		friend struct NPrivate::TCCallMutipleActorStorage;
 
 		template <typename tf_CActor>
-		friend tf_CActor *NPrivate::fg_GetInternalActor(TCActor<tf_CActor> const &_Actor);
+		friend tf_CActor *NPrivate::fg_GetInternalActor(DMibReturnsReachable() TCActor<tf_CActor> const &_Actor);
 
 		template <typename tf_CActor>
-		friend tf_CActor *NPrivate::fg_GetInternalActor(TCActorInternal<tf_CActor> const &_Actor);
+		friend tf_CActor *NPrivate::fg_GetInternalActor(DMibReturnsReachable() TCActorInternal<tf_CActor> const &_Actor);
 
 		friend struct CActorHolder;
 		friend struct CCurrentActorScope;

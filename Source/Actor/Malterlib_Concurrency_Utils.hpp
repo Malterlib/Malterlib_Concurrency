@@ -792,6 +792,12 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename t_CReturnValue>
+	auto TCFuture<t_CReturnValue>::f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop) &&
+	{
+		return fg_Move(*this).f_CallSync(_pRunLoop, -1.0);
+	}
+
+	template <typename t_CReturnValue>
 	auto TCFuture<t_CReturnValue>::f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout) &&
 	{
 		NStorage::TCSharedPointer<NPrivate::TCCallSyncState<t_CReturnValue, NPrivate::CRunLoopState>> pResult = fg_Construct(_pRunLoop);

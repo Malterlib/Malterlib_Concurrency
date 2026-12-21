@@ -262,6 +262,18 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename ...tp_CFutures>
+	auto TCFuturePack<tp_CFutures...>::f_CallSync() &&
+	{
+		return fg_Move(*this).f_CallSync(-1.0);
+	}
+
+	template <typename ...tp_CFutures>
+	auto TCFuturePack<tp_CFutures...>::f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop) &&
+	{
+		return fg_Move(*this).f_CallSync(_pRunLoop, -1.0);
+	}
+
+	template <typename ...tp_CFutures>
 	auto TCFuturePack<tp_CFutures...>::f_CallSync(fp64 _Timeout) &&
 	{
 		return fg_Move(*this).template fp_CallSync<NPrivate::CDummyRunLoop>(_Timeout, NMeta::TCConsecutiveIndices<sizeof...(tp_CFutures)>());

@@ -53,7 +53,8 @@ namespace NMib::NConcurrency
 
 		DMibWaitsForCompletion auto f_CallSync() &&;
 		auto f_CallSync(fp64 _Timeout) &&;
-		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout = -1.0) &&;
+		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop) &&;
+		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout) &&;
 
 		TCFuture<t_CReturn> f_Timeout(fp64 _Timeout, NStr::CStr const &_TimeoutMessage, bool _bFireAtExit = true) &&;
 

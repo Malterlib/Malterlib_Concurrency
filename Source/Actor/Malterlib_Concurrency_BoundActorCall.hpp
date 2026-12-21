@@ -284,6 +284,12 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename t_CReturn, typename t_CActor, typename t_FFunctionPointer, CBindActorOptions t_BindOptions, bool t_bByValue, typename ...tp_CParams>
+	auto TCBoundActorCall<TCFuture<t_CReturn>, t_CActor, t_FFunctionPointer, t_BindOptions, t_bByValue, tp_CParams...>::f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop) &&
+	{
+		return fg_Move(*this).fp_Call(CIndices()).f_CallSync(_pRunLoop);
+	}
+
+	template <typename t_CReturn, typename t_CActor, typename t_FFunctionPointer, CBindActorOptions t_BindOptions, bool t_bByValue, typename ...tp_CParams>
 	auto TCBoundActorCall<TCFuture<t_CReturn>, t_CActor, t_FFunctionPointer, t_BindOptions, t_bByValue, tp_CParams...>::f_CallSync
 		(
 			NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop

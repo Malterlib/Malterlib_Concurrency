@@ -38,7 +38,7 @@ namespace NMib::NConcurrency
 	void fg_CombineResults
 		(
 			NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
 			{
 			}
 		)
@@ -48,7 +48,7 @@ namespace NMib::NConcurrency
 	void fg_CombineResults
 		(
 			NContainer::TCVector<TCAsyncResult<void>> &&_Results
-			, tf_FOnResult &&_fOnResult = []()
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = []()
 			{
 			}
 		)
@@ -59,7 +59,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, TCAsyncResult<NContainer::TCVector<TCAsyncResult<tf_CType>>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
 			{
 			}
 		)
@@ -71,7 +71,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, TCAsyncResult<NContainer::TCVector<TCAsyncResult<void>>> &&_Results
-			, tf_FOnResult &&_fOnResult = []
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = []
 			{
 			}
 		)
@@ -83,7 +83,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, TCAsyncResult<NContainer::TCVector<TCAsyncResult<tf_CType>>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
 			{
 			}
 		)
@@ -95,7 +95,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, TCAsyncResult<NContainer::TCVector<TCAsyncResult<void>>> &&_Results
-			, tf_FOnResult &&_fOnResult = []
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = []
 			{
 			}
 		)
@@ -107,7 +107,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
 			{
 			}
 		)
@@ -119,7 +119,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, NContainer::TCVector<TCAsyncResult<void>> &&_Results
-			, tf_FOnResult &&_fOnResult = []
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = []
 			{
 			}
 		)
@@ -131,7 +131,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CType const &_Value)
 			{
 			}
 		)
@@ -143,7 +143,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, NContainer::TCVector<TCAsyncResult<void>> &&_Results
-			, tf_FOnResult &&_fOnResult = []
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = []
 			{
 			}
 		)
@@ -154,7 +154,7 @@ namespace NMib::NConcurrency
 	void fg_CombineResults
 		(
 			NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
 			{
 			}
 		)
@@ -164,7 +164,7 @@ namespace NMib::NConcurrency
 	void fg_CombineResults
 		(
 			NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
 			{
 			}
 		)
@@ -175,7 +175,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
 			{
 			}
 		)
@@ -187,7 +187,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<void>>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
 			{
 			}
 		)
@@ -199,7 +199,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
 			{
 			}
 		)
@@ -211,7 +211,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<void>>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
 			{
 			}
 		)
@@ -223,7 +223,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
 			{
 			}
 		)
@@ -235,7 +235,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<tf_CReturn> const &_Promise
 			, NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
 			{
 			}
 		)
@@ -247,7 +247,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key, tf_CType const &_Value)
 			{
 			}
 		)
@@ -259,7 +259,7 @@ namespace NMib::NConcurrency
 		(
 			TCPromise<void> const &_Promise
 			, NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results
-			, tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult = [](tf_CKey const &_Key)
 			{
 			}
 		)

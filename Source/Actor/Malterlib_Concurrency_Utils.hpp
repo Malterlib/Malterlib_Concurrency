@@ -24,7 +24,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CType, typename tf_FOnResult>
-	void fg_CombineResults(NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results, tf_FOnResult &&_fOnResult)
+	void fg_CombineResults(NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -46,7 +46,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FOnResult>
-	void fg_CombineResults(NContainer::TCVector<TCAsyncResult<void>> &&_Results, tf_FOnResult &&_fOnResult)
+	void fg_CombineResults(NContainer::TCVector<TCAsyncResult<void>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -68,7 +68,13 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CReturn, typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<tf_CType>>> &&_Results, tf_FOnResult &&_fOnResult)
+	auto fg_CombineResults
+		(
+			TCPromise<tf_CReturn> const &_Promise
+			, TCAsyncResult<NContainer::TCVector<TCAsyncResult<tf_CType>>> &&_Results
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult
+		)
+		-> bool
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -99,7 +105,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CReturn, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<void>>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<void>>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -130,7 +136,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<tf_CType>>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<tf_CType>>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -161,7 +167,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<void>>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCVector<TCAsyncResult<void>>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -192,7 +198,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CReturn, typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -215,7 +221,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CReturn, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCVector<TCAsyncResult<void>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCVector<TCAsyncResult<void>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -238,7 +244,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCVector<TCAsyncResult<tf_CType>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -261,7 +267,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCVector<TCAsyncResult<void>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCVector<TCAsyncResult<void>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -284,7 +290,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CType, typename tf_FOnResult>
-	void fg_CombineResults(NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results, tf_FOnResult &&_fOnResult)
+	void fg_CombineResults(NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -306,7 +312,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_FOnResult>
-	void fg_CombineResults(NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results, tf_FOnResult &&_fOnResult)
+	void fg_CombineResults(NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -328,7 +334,13 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CReturn, typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>>> &&_Results, tf_FOnResult &&_fOnResult)
+	auto fg_CombineResults
+		(
+			TCPromise<tf_CReturn> const &_Promise
+			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>>> &&_Results
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult
+		)
+		-> bool
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -359,7 +371,13 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CReturn, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<void>>> &&_Results, tf_FOnResult &&_fOnResult)
+	auto fg_CombineResults
+		(
+			TCPromise<tf_CReturn> const &_Promise
+			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<void>>> &&_Results
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult
+		)
+		-> bool
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -390,7 +408,13 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>>> &&_Results, tf_FOnResult &&_fOnResult)
+	auto fg_CombineResults
+		(
+			TCPromise<void> const &_Promise
+			, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>>> &&_Results
+			, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult
+		)
+		-> bool
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -421,7 +445,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<void>>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, TCAsyncResult<NContainer::TCMap<tf_CKey, TCAsyncResult<void>>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -452,7 +476,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CReturn, typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -475,7 +499,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CReturn, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<tf_CReturn> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -498,7 +522,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_CType, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<tf_CType>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;
@@ -521,7 +545,7 @@ namespace NMib::NConcurrency
 	}
 
 	template <typename tf_CKey, typename tf_FOnResult>
-	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results, tf_FOnResult &&_fOnResult)
+	bool fg_CombineResults(TCPromise<void> const &_Promise, NContainer::TCMap<tf_CKey, TCAsyncResult<void>> &&_Results, DMibRunsGivenFunctionInPlace tf_FOnResult &&_fOnResult)
 	{
 		NException::CExceptionExceptionVectorData::CErrorCollector ErrorCollector;
 		bool bIsError = false;

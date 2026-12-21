@@ -5,7 +5,7 @@
 
 namespace NMib::NConcurrency
 {
-	CCurrentActorScope::CCurrentActorScope(CConcurrencyThreadLocal &_ThreadLocal, TCActor<CActor> const &_Actor)
+	CCurrentActorScope::CCurrentActorScope(CConcurrencyThreadLocal &_ThreadLocal, DMibKeepsArgument TCActor<CActor> const &_Actor)
 		: mp_ThreadLocal(_ThreadLocal)
 	{
 		mp_pLastActor = _ThreadLocal.m_pCurrentlyProcessingActorHolder;

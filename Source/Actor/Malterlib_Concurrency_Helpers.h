@@ -43,7 +43,7 @@ namespace NMib::NConcurrency
 	struct CCurrentActorScope
 	{
 		inline_always CCurrentActorScope(CConcurrencyThreadLocal &_ThreadLocal, CActorHolder *_pActor);
-		inline_always CCurrentActorScope(CConcurrencyThreadLocal &_ThreadLocal, TCActor<CActor> const &_Actor);
+		inline_always CCurrentActorScope(CConcurrencyThreadLocal &_ThreadLocal, DMibKeepsArgument TCActor<CActor> const &_Actor);
 		inline_always ~CCurrentActorScope();
 
 	private:
@@ -56,7 +56,7 @@ namespace NMib::NConcurrency
 	struct CCurrentlyProcessingActorScope
 	{
 		CCurrentlyProcessingActorScope(CConcurrencyThreadLocal &_ThreadLocal, CActorHolder *_pActor);
-		CCurrentlyProcessingActorScope(CConcurrencyThreadLocal &_ThreadLocal, TCActor<CActor> const &_Actor);
+		CCurrentlyProcessingActorScope(CConcurrencyThreadLocal &_ThreadLocal, DMibKeepsArgument TCActor<CActor> const &_Actor);
 		~CCurrentlyProcessingActorScope();
 
 	private:

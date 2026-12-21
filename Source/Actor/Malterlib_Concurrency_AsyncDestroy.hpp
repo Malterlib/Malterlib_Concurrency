@@ -140,7 +140,7 @@ namespace NMib::NConcurrency
 
 	template <typename t_FDestroy, typename t_FDestroyFinal>
 	template <typename tf_CContext>
-	inline_always bool TCAsyncDestroyAwaiter<t_FDestroy, t_FDestroyFinal>::await_suspend(TCCoroutineHandle<tf_CContext> const &_Handle) noexcept
+	inline_always bool TCAsyncDestroyAwaiter<t_FDestroy, t_FDestroyFinal>::await_suspend(DMibKeepsArgument TCCoroutineHandle<tf_CContext> const &_Handle) noexcept
 	{
 		mp_pCoroutineContext = &_Handle.promise();
 

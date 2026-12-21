@@ -65,7 +65,7 @@ namespace NMib::NConcurrency
 		inline_always bool await_ready() const noexcept;
 
 		template <typename tf_CContext>
-		inline_always bool await_suspend(TCCoroutineHandle<tf_CContext> const &_Handle) noexcept;
+		inline_always bool await_suspend(DMibKeepsArgument TCCoroutineHandle<tf_CContext> const &_Handle) noexcept;
 		inline_always TCAsyncDestroy<t_FDestroyFinal> await_resume() noexcept;
 
 	private:

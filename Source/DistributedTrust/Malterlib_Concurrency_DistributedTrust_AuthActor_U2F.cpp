@@ -1015,13 +1015,13 @@ namespace NMib::NConcurrency::NPrivate
 		if (_Response.m_Signature.f_GetLen() < 1 + DU2fCounterLen)
 			co_return DMibErrorInstance("Length mismatch");
 
-		auto *pData = _Response.m_Signature.f_GetArray();
+		uint8 const *pData = _Response.m_Signature.f_GetArray();
 		Result.m_UserPresence = *pData++;
 		NMemory::fg_MemCopy((uint8 *)&Result.m_Counter, pData, DU2fCounterLen);
 		pData += DU2fCounterLen;
 
 		ERR_clear_error();
-		TCSSLPointer<ECDSA_SIG *, ECDSA_SIG_free> pSignature = d2i_ECDSA_SIG(nullptr, (uint8 const **)&pData, _Response.m_Signature.f_GetLen() - DU2fCounterLen - 1);
+		TCSSLPointer<ECDSA_SIG *, ECDSA_SIG_free> pSignature = d2i_ECDSA_SIG(nullptr, &pData, _Response.m_Signature.f_GetLen() - DU2fCounterLen - 1);
 		if (!pSignature)
 			co_return DMibErrorInstance(NCryptography::NBoringSSL::fg_GetExceptionStr("Failed to verify authentication response (d2i_ECDSA_SIG)"));
 

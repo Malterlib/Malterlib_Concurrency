@@ -955,7 +955,7 @@ namespace NMib::NConcurrency
 
 		TCFuture<t_CReturnValue> f_Timeout(fp64 _Timeout, NStr::CStr const &_TimeoutMessage, bool _bFireAtExit = true) &&;
 
-		auto f_CallSync() &&;
+		DMibWaitsForCompletion auto f_CallSync() &&;
 		auto f_CallSync(fp64 _Timeout) &&;
 		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout = -1.0) &&;
 

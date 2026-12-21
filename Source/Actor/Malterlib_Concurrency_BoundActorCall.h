@@ -51,7 +51,7 @@ namespace NMib::NConcurrency
 
 		auto operator % (NStr::CStr const &_ErrorString) && -> TCFutureWithExceptionTransformer<t_CReturn, TCBoundActorCall>;
 
-		auto f_CallSync() &&;
+		DMibWaitsForCompletion auto f_CallSync() &&;
 		auto f_CallSync(fp64 _Timeout) &&;
 		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout = -1.0) &&;
 

@@ -5,12 +5,12 @@
 
 namespace NMib::NConcurrency
 {
-	inline CActorSubscriptionHelperWithActor::CActorSubscriptionHelperWithActor(TCActor<> const &_Actor)
+	inline CActorSubscriptionHelperWithActor::CActorSubscriptionHelperWithActor(DMibKeepsArgument TCActor<> const &_Actor)
 		: mp_Actor(_Actor)
 	{
 	}
 
-	inline CActorSubscriptionHelperWithActor CActorSubscriptionHelper::operator () (TCActor<> const &_Actor) const
+	inline CActorSubscriptionHelperWithActor CActorSubscriptionHelper::operator () (DMibKeepsArgument TCActor<> const &_Actor) const
 	{
 		return CActorSubscriptionHelperWithActor(_Actor);
 	}

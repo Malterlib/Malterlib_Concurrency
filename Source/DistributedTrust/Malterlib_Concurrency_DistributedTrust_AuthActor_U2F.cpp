@@ -96,9 +96,9 @@ namespace NMib::NConcurrency::NPrivate
 		operator bool () const;
 		operator t_CPointer () const;
 
-		t_CPointer f_StealPointer();
+		DMibReleasesOwned t_CPointer f_StealPointer();
 
-		t_CPointer m_pSSLHandle;
+		DMibOwnedPart t_CPointer m_pSSLHandle;
 	};
 
 	template <typename t_CPointer, auto t_fDeleter>

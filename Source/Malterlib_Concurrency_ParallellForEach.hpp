@@ -21,7 +21,7 @@ namespace NMib::NConcurrency
 		}
 
 		NThread::CEventAutoReset DoneEvent;
-		align_cacheline NAtomic::TCAtomic<umint> nDispatched;
+		align_cacheline NAtomic::TCAtomic<umint> nDispatched = 1; // The caller is one, until it has nothing more to run
 
 		NStorage::TCSharedPointer<NContainer::TCThreadSafeQueue<NFunction::TCFunction<void ()>>> pDispatchQueue = fg_Construct();
 
@@ -56,7 +56,7 @@ namespace NMib::NConcurrency
 			}
 			catch (...)
 			{
-				// Not queued, so nothing calls it and nothing waits for it
+				// Not queued, so nothing calls it. The caller's own count remains
 				--nDispatched;
 				DMibLock(ResultLock);
 				if (!Result.f_IsSet())
@@ -89,7 +89,8 @@ namespace NMib::NConcurrency
 		while (auto ToDispatch = pDispatchQueue->f_PopLIFO())
 			(*ToDispatch)();
 
-		while (nDispatched.f_Load())
+		// Whoever takes the count to 0 is last. When that is a worker, its signal is always waited for, as it uses DoneEvent after the count
+		if (--nDispatched != 0)
 			DoneEvent.f_Wait();
 
 #ifdef DMibContractConfigure_CheckEnabled

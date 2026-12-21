@@ -147,7 +147,7 @@ namespace NMib::NConcurrency::NActorDistributionManagerInternal
 	{
 		~CRemoteActor();
 
-		NStr::CStr const &f_GetActorID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetActorID() const;
 
 		NStr::CStr m_Namespace;
 		TCDistributedActor<CActor> m_Actor;
@@ -315,10 +315,10 @@ namespace NMib::NConcurrency::NActorDistributionManagerInternal
 	{
 		struct CSortActorID
 		{
-			inline_always_debug auto &operator () (CPublishedActor const &_Entry);
+			inline_always_debug auto &operator () (DMibReturnsPart() CPublishedActor const &_Entry);
 		};
 
-		NStr::CStr const &f_GetActorID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetActorID() const;
 
 		CLocalNamespace *m_pNamespace = nullptr;
 

@@ -35,7 +35,7 @@ namespace NMib::NConcurrency
 		TCTrustedActor(TCTrustedActor &&_Other) = default;
 		TCTrustedActor(TCTrustedActor const &_Other);
 
-		inline CDistributedActorIdentifier const &f_GetIdentifier() const;
+		DMibReturnsPart() inline CDistributedActorIdentifier const &f_GetIdentifier() const;
 
 		TCDistributedActor<t_CActor> m_Actor;
 		CTrustedActorInfo m_TrustInfo;

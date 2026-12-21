@@ -69,10 +69,10 @@ namespace NMib::NConcurrency
 		{
 			struct CCompareIdentifier
 			{
-				auto &operator () (CTypedActor const &_Actor);
+				auto &operator () (DMibReturnsPart() CTypedActor const &_Actor);
 			};
 
-			CDistributedActorIdentifier const &f_GetIdentifier() const;
+			DMibReturnsPart() CDistributedActorIdentifier const &f_GetIdentifier() const;
 
 			CAbstractDistributedActor m_AbstractActor;
 			CTrustedActorInfo m_TrustedInfo;

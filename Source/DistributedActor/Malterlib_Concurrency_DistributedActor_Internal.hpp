@@ -37,7 +37,7 @@ namespace NMib::NConcurrency::NActorDistributionManagerInternal
 		return (uint64(_Priority) << 56) | (_PacketID & 0x00FFFFFFFFFFFFFFull);
 	}
 
-	inline_always_debug auto &CPublishedActor::CSortActorID::operator () (CPublishedActor const &_Entry)
+	inline_always_debug auto &CPublishedActor::CSortActorID::operator () (DMibReturnsPart() CPublishedActor const &_Entry)
 	{
 		return _Entry.f_GetActorID();
 	}

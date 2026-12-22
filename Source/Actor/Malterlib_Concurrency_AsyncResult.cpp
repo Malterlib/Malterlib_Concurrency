@@ -36,6 +36,9 @@ namespace NMib::NConcurrency
 	{
 		using namespace NException;
 
+		if (this == &_Other)
+			return *this;
+
 		if (f_DataType() == EDataType_Exception)
 			m_pException.~CExceptionPointer();
 
@@ -50,6 +53,9 @@ namespace NMib::NConcurrency
 	inline_always_lto auto CAsyncResult::CDataUnion::operator = (CDataUnion &&_Other) -> CDataUnion &
 	{
 		using namespace NException;
+
+		if (this == &_Other)
+			return *this;
 
 		if (f_DataType() == EDataType_Exception)
 			m_pException.~CExceptionPointer();

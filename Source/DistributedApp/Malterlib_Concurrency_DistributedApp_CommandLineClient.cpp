@@ -66,6 +66,7 @@ namespace NMib::NConcurrency
 					NStorage::TCSharedPointer<FCommandLineRequestHandlerActorFunctor> const &_pHandleRequest
 					, NEncoding::CEJsonSorted &&_Params
 					, NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop
+					, bool _bClipboardSupported
 				)
 			;
 
@@ -121,6 +122,7 @@ namespace NMib::NConcurrency
 
 			COnScopeExitShared mp_ScreenChangeWatcher; // Held only while both a screen subscriber and an input registration exist.
 			bool mp_bCancelled = false;
+			bool mp_bClipboardSupported = false;
 		};
 
 		CCommandLineControlActor::CCommandLineControlActor
@@ -128,10 +130,12 @@ namespace NMib::NConcurrency
 				NStorage::TCSharedPointer<FCommandLineRequestHandlerActorFunctor> const &_pHandleRequest
 				, NEncoding::CEJsonSorted &&_Params
 				, NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop
+				, bool _bClipboardSupported
 			)
 			: mp_pHandleRequest(_pHandleRequest)
 			, mp_Params(fg_Move(_Params))
 			, mp_pRunLoop(_pRunLoop)
+			, mp_bClipboardSupported(_bClipboardSupported)
 		{
 		}
 
@@ -289,6 +293,9 @@ namespace NMib::NConcurrency
 			if (auto pDestroyed = fp_CheckDestroyed())
 				co_return pDestroyed;
 
+			if (!mp_bClipboardSupported)
+				co_return DMibErrorInstance("Clipboard access is unavailable in this command-line session");
+
 			if (!NSys::fg_Clipboard_SetText(_Text))
 				co_return DMibErrorInstance("Failed to store text in the system clipboard");
 
@@ -299,6 +306,9 @@ namespace NMib::NConcurrency
 		{
 			if (auto pDestroyed = fp_CheckDestroyed())
 				co_return pDestroyed;
+
+			if (!mp_bClipboardSupported)
+				co_return DMibErrorInstance("Clipboard access is unavailable in this command-line session");
 
 			NStr::CStr Text;
 
@@ -684,11 +694,14 @@ namespace NMib::NConcurrency
 				;
 			}
 
+			CCommandLineClientInfo ClientInfo = CCommandLineClientInfo::fs_CollectLocal(bRemoteApp);
+
 			TCDistributedActor<CCommandLineControlActor> ControlActor = DistributionManager->f_ConstructActor<CCommandLineControlActor>
 				(
 					Command.m_pHandleRequest
 					, Command.m_pHandleRequest ? NEncoding::CEJsonSorted(_Params) : NEncoding::CEJsonSorted()
 					, Internal.m_pRunLoop
+					, ClientInfo.m_bClipboardSupported
 				)
 			;
 
@@ -700,7 +713,7 @@ namespace NMib::NConcurrency
 			CommandLineControl.m_CommandLineGlyphWidth = mp_CommandLineGlyphWidth;
 			CommandLineControl.m_CommandLineGlyphHeight = mp_CommandLineGlyphHeight;
 			CommandLineControl.m_AnsiFlags = mp_AnsiFlags;
-			CommandLineControl.m_ClientInfo = CCommandLineClientInfo::fs_CollectLocal(bRemoteApp);
+			CommandLineControl.m_ClientInfo = fg_Move(ClientInfo);
 
 			struct CState
 			{

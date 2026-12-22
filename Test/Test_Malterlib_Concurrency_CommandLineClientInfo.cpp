@@ -7,6 +7,23 @@
 
 namespace NMib::NConcurrency
 {
+	namespace
+	{
+		struct COptionalClientInfo
+		{
+			template <typename tf_CStream>
+			void f_Stream(tf_CStream &_Stream);
+
+			NStorage::TCOptional<CCommandLineClientInfo> m_ClientInfo;
+		};
+
+		template <typename tf_CStream>
+		void COptionalClientInfo::f_Stream(tf_CStream &_Stream)
+		{
+			CCommandLineClientInfo::fs_StreamOptional(_Stream, m_ClientInfo);
+		}
+	}
+
 	struct CCommandLineClientInfo_Tests : NTest::CTest
 	{
 		void f_DoTests();
@@ -54,6 +71,95 @@ namespace NMib::NConcurrency
 			fCheck("UTC", int32(0));
 			fCheck("East", int32(19800));
 			fCheck("West", int32(-18000));
+		};
+
+		DMibTestSuite("ClientPlatform")
+		{
+			DMibTestCategory("NoClientInfo")
+			{
+				CCommandLineControl Control;
+
+				DMibExpect(Control.f_GetClientPlatform(), ==, fg_GetLocalClientPlatform());
+			};
+
+			DMibTestCategory("UnknownSeat")
+			{
+				CCommandLineControl Control;
+				Control.m_ClientInfo = CCommandLineClientInfo{};
+				Control.m_ClientInfo->m_PlatformFamily = DMibStringize(DPlatformFamily);
+
+				DMibExpect(Control.f_GetClientPlatform(), ==, EClientPlatform::mc_Unknown);
+			};
+
+			DMibTestCategory("KnownSeat")
+			{
+				CCommandLineControl Control;
+				Control.m_ClientInfo = CCommandLineClientInfo{};
+				Control.m_ClientInfo->m_PlatformFamily = DMibStringize(DPlatformFamily);
+				Control.m_ClientInfo->m_Platform = EClientPlatform::mc_Linux;
+
+				DMibExpect(Control.f_GetClientPlatform(), ==, EClientPlatform::mc_Linux);
+			};
+		};
+
+		DMibTestSuite("OptionalStream")
+		{
+			auto fRoundTrip = [](uint32 _Version, NStorage::TCOptional<CCommandLineClientInfo> &&_ClientInfo)
+				{
+					COptionalClientInfo Sent{fg_Move(_ClientInfo)};
+					NStream::TCBinaryStreamMemory<> Stream;
+					NStream::CScopeBinaryStreamVersion StreamVersion(Stream, _Version);
+
+					Stream << Sent;
+					Stream.f_SetPosition(0);
+
+					COptionalClientInfo Received{CCommandLineClientInfo{}};
+					Received.m_ClientInfo->m_PlatformFamily = "Stale";
+
+					Stream >> Received;
+
+					DMibExpect(Stream.f_GetPosition(), ==, Stream.f_GetLength());
+
+					return fg_Move(Received.m_ClientInfo);
+				}
+			;
+
+			constexpr uint32 c_ClientInfoVersion = ICCommandLine::EProtocolVersion_SupportClientInfo;
+
+			DMibTestCategory("Unset")
+			{
+				auto Result = fRoundTrip(c_ClientInfoVersion, {});
+
+				DMibExpectFalse(bool(Result));
+			};
+
+			DMibTestCategory("Set")
+			{
+				auto Result = fRoundTrip(c_ClientInfoVersion, CCommandLineClientInfo::fs_CollectLocal(false));
+
+				DMibAssertTrue(bool(Result));
+				DMibExpect(Result->m_PlatformFamily, ==, DMibStringize(DPlatformFamily));
+			};
+
+			DMibTestCategory("UnknownSeat")
+			{
+				CCommandLineClientInfo ClientInfo;
+				ClientInfo.m_PlatformFamily = DMibStringize(DPlatformFamily);
+				ClientInfo.m_Platform = EClientPlatform::mc_Unknown;
+
+				CCommandLineControl Control;
+				Control.m_ClientInfo = fRoundTrip(c_ClientInfoVersion, fg_Move(ClientInfo));
+
+				DMibAssertTrue(bool(Control.m_ClientInfo));
+				DMibExpect(Control.f_GetClientPlatform(), ==, EClientPlatform::mc_Unknown);
+			};
+
+			DMibTestCategory("OlderPeer")
+			{
+				auto Result = fRoundTrip(ICCommandLine::EProtocolVersion_SupportGlyphSize, CCommandLineClientInfo::fs_CollectLocal(false));
+
+				DMibExpectFalse(bool(Result));
+			};
 		};
 	}
 

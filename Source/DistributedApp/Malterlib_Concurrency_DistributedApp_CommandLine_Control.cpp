@@ -13,6 +13,21 @@ namespace NMib::NConcurrency
 	using namespace NCommandLine;
 	using namespace NProcess;
 
+	namespace
+	{
+		// sudo can clear the SSH variables without changing the terminal's login record. A tmux or Screen pane
+		// can retain the environment it inherited even after the user reconnects from a different machine.
+		bool fg_IsSSHSession()
+		{
+			CSystem &System = *fg_GetSys();
+
+			if (!System.f_GetEnvironmentVariable("SSH_CONNECTION").f_IsEmpty() || !System.f_GetEnvironmentVariable("SSH_TTY").f_IsEmpty())
+				return true;
+
+			return NSys::fg_ConsoleTerminalLoginIsRemote();
+		}
+	}
+
 	ICCommandLine::ICCommandLine()
 	{
 		DMibPublishActorFunction(ICCommandLine::f_RunCommandLine);
@@ -210,8 +225,10 @@ namespace NMib::NConcurrency
 	{
 		CSystem &System = *fg_GetSys();
 
+		bool bSSHSession = fg_IsSSHSession();
+
 		CCommandLineClientInfo Info;
-		Info.m_Platform = fg_GetLocalClientPlatform();
+		Info.m_Platform = bSSHSession ? EClientPlatform::mc_Unknown : fg_GetLocalClientPlatform();
 		Info.m_PlatformFamily = DMibStringize(DPlatformFamily);
 		Info.m_Terminal = System.f_GetEnvironmentVariable("TERM");
 		Info.m_TerminalProgram = System.f_GetEnvironmentVariable("TERM_PROGRAM");
@@ -230,20 +247,22 @@ namespace NMib::NConcurrency
 			Info.m_UTCOffsetSeconds = int32(UTCOffset.f_GetSeconds());
 		}
 
-		Info.m_bClipboardSupported = NSys::fg_Clipboard_Supported();
+		Info.m_bClipboardSupported = !bSSHSession && NSys::fg_Clipboard_Supported();
 
 		return Info;
 	}
 
-	// Falls back to the local platform for peers that do not report client info.
+	// Preserve an explicit mc_Unknown over SSH. Only a missing report permits using the application's platform.
 	EClientPlatform CCommandLineControl::f_GetClientPlatform() const
 	{
-		if (m_ClientInfo.m_Platform == EClientPlatform::mc_Unknown)
+		if (!m_ClientInfo)
 			return fg_GetLocalClientPlatform();
 
-		return m_ClientInfo.m_Platform;
+		return m_ClientInfo->m_Platform;
 	}
 
+	// Check this before calling the control actor directly. Older actors can call the platform clipboard functions
+	// without checking whether the client reported clipboard support.
 	bool CCommandLineControl::f_SupportsClipboard() const
 	{
 		if (!m_ControlActor)
@@ -252,7 +271,7 @@ namespace NMib::NConcurrency
 		if (m_ControlActor->f_InterfaceVersion() < ICCommandLineControl::EProtocolVersion_SupportClipboard)
 			return false;
 
-		return m_ClientInfo.m_bClipboardSupported;
+		return m_ClientInfo && m_ClientInfo->m_bClipboardSupported;
 	}
 
 	TCFuture<void> CCommandLineControl::f_Clipboard_SetText(CStrIO const &_Text) const

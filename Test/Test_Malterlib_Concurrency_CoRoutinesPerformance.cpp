@@ -579,14 +579,19 @@ namespace NMib::NConcurrency::NTest
 					TCFutureVector<void> Results;
 					Results.f_SetLen(c_nTasks);
 
-					NAtomic::TCAtomic<bool> bAllScheduled{false};
-					NThread::CEvent Event;
+					struct CSchedule
+					{
+						NAtomic::TCAtomic<bool> m_bAllScheduled{false};
+						NThread::CEvent m_Event;
+					};
+
+					NStorage::TCSharedPointer<CSchedule> pSchedule = fg_Construct();
 					for (auto &Promise : Promises)
 					{
-						g_Dispatch(LaunchActor) / [&, Future = Promise.f_Future()]() mutable -> TCUnsafeFuture<void>
+						g_Dispatch(LaunchActor) / [pSchedule, Future = Promise.f_Future()]() mutable -> TCUnsafeFuture<void>
 							{
-								if (!bAllScheduled.f_Load())
-									Event.f_Wait();
+								if (!pSchedule->m_bAllScheduled.f_Load())
+									pSchedule->m_Event.f_Wait();
 
 								co_await fg_Move(Future);
 								co_return {};
@@ -595,8 +600,8 @@ namespace NMib::NConcurrency::NTest
 						;
 					}
 
-					bAllScheduled.f_Exchange(true);
-					Event.f_SetSignaled();
+					pSchedule->m_bAllScheduled.f_Exchange(true);
+					pSchedule->m_Event.f_SetSignaled();
 					for (auto &Promise : Promises)
 						Promise.f_SetResult();
 

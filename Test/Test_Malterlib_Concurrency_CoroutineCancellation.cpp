@@ -205,7 +205,7 @@ namespace NMib::NConcurrency
 					TCActor<CCancelledDelegatedActor> Delegated{fg_Construct(), Root};
 					TCActor<CCancelledDelegatedActor> Actor{fg_Construct(), Delegated};
 					TCPromise<bool> Observed;
-					TCFuture<tf_CResult> Future = Actor(&CCancelledDelegatedActor::f_WaitForDestruction<tf_CResult>, Resume.f_Future());
+					NStorage::TCSharedPointer<TCFuture<tf_CResult>> pFuture = fg_Construct(Actor(&CCancelledDelegatedActor::f_WaitForDestruction<tf_CResult>, Resume.f_Future()));
 					fg_Dispatch
 						(
 							Actor
@@ -216,12 +216,12 @@ namespace NMib::NConcurrency
 						.f_CallSync()
 					;
 
-					Future.f_OnResultSet
+					pFuture->f_OnResultSet
 						(
-							[&Future, Observed](TCAsyncResult<tf_CResult> &&_Result)
+							[pFuture, Observed](TCAsyncResult<tf_CResult> &&_Result)
 							{
 								bool bDeleted = !_Result && NException::fg_ExceptionIsOfType<CExceptionActorDeleted>(_Result.f_GetException());
-								Future.f_Clear();
+								pFuture->f_Clear();
 								Observed.f_SetResult(bDeleted);
 							}
 						)
@@ -229,7 +229,7 @@ namespace NMib::NConcurrency
 
 					fg_Move(Root).f_Destroy().f_CallSync();
 					DMibExpectTrue(Observed.f_Future().f_CallSync());
-					DMibExpectFalse(Future.f_IsValid());
+					DMibExpectFalse(pFuture->f_IsValid());
 				}
 			;
 

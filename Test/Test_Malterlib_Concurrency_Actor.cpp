@@ -866,6 +866,12 @@ namespace
 
 	void CActor_Tests::f_FunctionalTests()
 	{
+		struct CResultState
+		{
+			CEventAutoReset m_FinishedEvent;
+			uint32 m_Value = 555;
+		};
+
 		DMibTestSuite("Interface")
 		{
 			{
@@ -873,44 +879,40 @@ namespace
 				TCActor<CBaseActor> TestActor = fg_ConstructActor<CDerivedActor>();
 				TCActor<CActor> ResultActor = fg_ConstructActor<CActor>();
 
-				CEventAutoReset FinishedEvent;
+				NStorage::TCSharedPointer<CResultState> pState = fg_Construct();
 
-				uint32 Value = 555;
-
-				TestActor(&CBaseActor::f_GetSpecificValue, 2) > ResultActor / [&](TCAsyncResult<uint32> &&_Result0)
+				TestActor(&CBaseActor::f_GetSpecificValue, 2) > ResultActor / [pState](TCAsyncResult<uint32> &&_Result0)
 					{
-						Value = _Result0.f_Get();
-						FinishedEvent.f_Signal();
+						pState->m_Value = _Result0.f_Get();
+						pState->m_FinishedEvent.f_Signal();
 					}
 				;
-				FinishedEvent.f_Wait();
+				pState->m_FinishedEvent.f_Wait();
 
-				DMibExpect(Value, ==, 2);
+				DMibExpect(pState->m_Value, ==, 2);
 			}
 			{
 				DMibTestPath("Two param");
 				TCActor<CBaseActor> TestActor = fg_ConstructActor<CDerivedActor>();
 				TCActor<CActor> ResultActor = fg_ConstructActor<CActor>();
-				CEventAutoReset FinishedEvent;
-				uint32 Value = 555;
+				NStorage::TCSharedPointer<CResultState> pState = fg_Construct();
 
-				TestActor(&CBaseActor::f_GetValue) + TestActor(&CBaseActor::f_GetValue) > ResultActor / [&](TCAsyncResult<uint32> &&_Result0, TCAsyncResult<uint32> &&_Result1)
+				TestActor(&CBaseActor::f_GetValue) + TestActor(&CBaseActor::f_GetValue) > ResultActor / [pState](TCAsyncResult<uint32> &&_Result0, TCAsyncResult<uint32> &&_Result1)
 					{
-						Value = _Result0.f_Get() + _Result1.f_Get();
-						FinishedEvent.f_Signal();
+						pState->m_Value = _Result0.f_Get() + _Result1.f_Get();
+						pState->m_FinishedEvent.f_Signal();
 					}
 				;
 
-				FinishedEvent.f_Wait();
+				pState->m_FinishedEvent.f_Wait();
 
-				DMibExpect(Value, ==, 4);
+				DMibExpect(pState->m_Value, ==, 4);
 			}
 			{
 				DMibTestPath("Many param");
 				TCActor<CBaseActor> TestActor = fg_ConstructActor<CDerivedActor>();
 				TCActor<CActor> ResultActor = fg_ConstructActor<CActor>();
-				CEventAutoReset FinishedEvent;
-				uint32 Value = 555;
+				NStorage::TCSharedPointer<CResultState> pState = fg_Construct();
 
 				TestActor(&CBaseActor::f_GetValue)
 					+ TestActor(&CBaseActor::f_GetValue)
@@ -920,7 +922,7 @@ namespace
 					+ TestActor(&CBaseActor::f_GetSpecificValue, 2)
 					+ TestActor(&CBaseActor::f_GetSpecificValue, 3)
 					+ TestActor(&CBaseActor::f_GetSpecificValue, 4)
-					> TestActor / [&]
+					> TestActor / [pState]
 					(
 						TCAsyncResult<uint32> &&_Result0
 						, TCAsyncResult<uint32> &&_Result1
@@ -932,22 +934,22 @@ namespace
 						, TCAsyncResult<uint32> &&_Result7
 					)
 					{
-						Value = _Result0.f_Get() + _Result1.f_Get() + _Result2.f_Get() + _Result3.f_Get() + _Result4.f_Get() + _Result5.f_Get() + _Result6.f_Get() + _Result7.f_Get();
-						FinishedEvent.f_Signal();
+						pState->m_Value
+							= _Result0.f_Get() + _Result1.f_Get() + _Result2.f_Get() + _Result3.f_Get() + _Result4.f_Get() + _Result5.f_Get() + _Result6.f_Get() + _Result7.f_Get()
+						;
+						pState->m_FinishedEvent.f_Signal();
 					}
 				;
 
-				FinishedEvent.f_Wait();
+				pState->m_FinishedEvent.f_Wait();
 
-				DMibExpect(Value, ==, 8 + 1 + 2 + 3 + 4);
+				DMibExpect(pState->m_Value, ==, 8 + 1 + 2 + 3 + 4);
 			}
 			{
 				DMibTestPath("Dispatch");
 				TCActor<CBaseActor> TestActor = fg_ConstructActor<CDerivedActor>();
 				TCActor<CActor> ResultActor = fg_ConstructActor<CActor>();
-				CEventAutoReset FinishedEvent;
-
-				uint32 Value = 555;
+				NStorage::TCSharedPointer<CResultState> pState = fg_Construct();
 
 				fg_Dispatch
 					(
@@ -957,16 +959,16 @@ namespace
 							return 5;
 						}
 					)
-					> ResultActor / [&](TCAsyncResult<int> &&_Result)
+					> ResultActor / [pState](TCAsyncResult<int> &&_Result)
 					{
-						Value = *_Result;
-						FinishedEvent.f_Signal();
+						pState->m_Value = *_Result;
+						pState->m_FinishedEvent.f_Signal();
 					}
 				;
 
-				FinishedEvent.f_Wait();
+				pState->m_FinishedEvent.f_Wait();
 
-				DMibExpect(Value, ==, 5);
+				DMibExpect(pState->m_Value, ==, 5);
 			}
 			{
 				DMibTestPath("Pointer params");
@@ -1484,33 +1486,42 @@ namespace
 		{
 			TCActor<CBaseActor> TestActor = fg_ConstructActor<CDerivedActor>();
 			TCActor<CActor> ResultActor = fg_ConstructActor<CActor>();
-			CEventAutoReset FinishedEvent;
-			uint32 Value = 555;
-			TestActor(&CBaseActor::f_GetValue) > ResultActor / [&](TCAsyncResult<uint32> &&_Result)
+			NStorage::TCSharedPointer<CResultState> pState = fg_Construct();
+			TestActor(&CBaseActor::f_GetValue) > ResultActor / [pState](TCAsyncResult<uint32> &&_Result)
 				{
-					Value = _Result.f_Get();
-					FinishedEvent.f_Signal();
+					pState->m_Value = _Result.f_Get();
+					pState->m_FinishedEvent.f_Signal();
 				}
 			;
 
-			FinishedEvent.f_Wait();
+			pState->m_FinishedEvent.f_Wait();
 
-			DMibExpect(Value, ==, 2);
+			DMibExpect(pState->m_Value, ==, 2);
 		};
 
 		DMibTestSuite("Callbacks")
 		{
 			TCActor<CCallbackActor> TestActor = fg_ConstructActor<CCallbackActor>();
 
-			CMutual Lock;
-			CActorSubscription CallbackReference;
 			struct CState
 			{
+				CMutual m_Lock;
+				CActorSubscription m_CallbackReference;
 				CEventAutoReset m_FinishedEvent;
 				NAtomic::TCAtomic<uint32> m_CallbackValue;
 			};
 
 			NStorage::TCSharedPointer<CState> pState = fg_Construct();
+			auto Cleanup = g_OnScopeExit / [&]
+				{
+					// The registered callback holds the state
+					CActorSubscription CallbackReference;
+					{
+						DMibLock(pState->m_Lock);
+						CallbackReference = fg_Move(pState->m_CallbackReference);
+					}
+				}
+			;
 			TestActor
 				(
 					&CCallbackActor::f_RegisterCallback
@@ -1522,22 +1533,22 @@ namespace
 						co_return {};
 					}
 				)
-				> fg_ConcurrentActor() / [&](TCAsyncResult<CActorSubscription> &&_Result)
+				> fg_ConcurrentActor() / [pState](TCAsyncResult<CActorSubscription> &&_Result)
 				{
-					DMibLock(Lock);
-					CallbackReference = fg_Move(*_Result);
+					DMibLock(pState->m_Lock);
+					pState->m_CallbackReference = fg_Move(*_Result);
 					pState->m_FinishedEvent.f_Signal();
 				}
 			;
 			pState->m_FinishedEvent.f_Wait();
 
-			DMibExpect(CallbackReference, !=, nullptr);
+			DMibExpect(pState->m_CallbackReference, !=, nullptr);
 
 			TestActor.f_Bind<&CCallbackActor::f_CallCallback>(32).f_DiscardResult();
 
 			pState->m_FinishedEvent.f_Wait();
 			{
-				DMibLock(Lock);
+				DMibLock(pState->m_Lock);
 			}
 
 			DMibExpect(pState->m_CallbackValue.f_Load(), ==, 32);
@@ -2948,7 +2959,8 @@ namespace
 		DMibTestPath("ActorConcurrent");
 		CTestPerformanceMeasure ActorMeasure("ActorConcurrent");
 		CTestPerformanceMeasure ActorMeasureDestroy("D ActorConcurent");
-		TCVector<TCActor<CPerformanceTestActor>> PerfTestActors;
+		NStorage::TCSharedPointer<TCVector<TCActor<CPerformanceTestActor>>> pPerfTestActors = fg_Construct();
+		auto &PerfTestActors = *pPerfTestActors;
 
 		umint nThreads = NSys::fg_Thread_GetVirtualCores();
 		umint nIterationsPerThread = nIterations / nThreads;
@@ -2971,9 +2983,9 @@ namespace
 					fg_Dispatch
 						(
 							ConcurrentActors[iThread]
-							, [&, iStart = iThread * nIterationsPerThread]() -> TCUnsafeFuture<void>
+							, [this, pPerfTestActors, nIterationsPerThread, iStart = iThread * nIterationsPerThread]() -> TCUnsafeFuture<void>
 							{
-								auto pArray = PerfTestActors.f_GetArray();
+								auto pArray = pPerfTestActors->f_GetArray();
 								auto pEnd = pArray + iStart + nIterationsPerThread;
 								for (auto pPerfTestActor = pArray + iStart; pPerfTestActor != pEnd; ++pPerfTestActor)
 								{
@@ -3004,9 +3016,9 @@ namespace
 					fg_Dispatch
 						(
 							ConcurrentActors[iThread]
-							, [&, iStart = iThread * nIterationsPerThread]() -> TCUnsafeFuture<void>
+							, [this, pPerfTestActors, nIterationsPerThread, nThreads, iStart = iThread * nIterationsPerThread]() -> TCUnsafeFuture<void>
 							{
-								auto pArray = PerfTestActors.f_GetArray();
+								auto pArray = pPerfTestActors->f_GetArray();
 								auto pEnd = pArray + iStart + nIterationsPerThread;
 								TCFutureVector<void> Results;
 								Results.f_SetLen(nIterationsPerThread);

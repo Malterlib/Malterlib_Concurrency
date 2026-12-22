@@ -294,15 +294,15 @@ namespace NTestActor2
 			using namespace NMib::NConcurrency;
 			auto Actor = fg_ConstructActor<CTestActor>();
 
-			CEvent Event;
+			NStorage::TCSharedPointer<CEvent> pEvent = fg_Construct();
 
-			fg_Move(Actor).f_Destroy() > fg_ThisConcurrentActor() / [&](TCAsyncResult<void> &&_Result)
+			fg_Move(Actor).f_Destroy() > fg_ThisConcurrentActor() / [pEvent](TCAsyncResult<void> &&_Result)
 				{
-					Event.f_SetSignaled();
+					pEvent->f_SetSignaled();
 				}
 			;
 
-			bool bTimedOut = Event.f_WaitTimeout(20.0);
+			bool bTimedOut = pEvent->f_WaitTimeout(20.0);
 			DMibExpectFalse(bTimedOut);
 		};
 		DMibTestSuite("Destroy Separate Thread")
@@ -476,11 +476,14 @@ namespace NTestActor2
 
 			int Object = 0;
 			NThread::CMutual Lock;
-			NMib::NAtomic::TCAtomic<smint> TestLockValue;
-			NMib::NAtomic::TCAtomic<smint> nTestLockThread;
-			NMib::NAtomic::TCAtomic<smint> nTestLockActor;
+			struct CLockState
+			{
+				NMib::NAtomic::TCAtomic<smint> m_TestLockValue;
+				NMib::NAtomic::TCAtomic<smint> m_nTestLockThread;
+				NMib::NAtomic::TCAtomic<smint> m_nTestLockActor;
+			};
 
-			NThread::CMutual TimersLock;
+			NStorage::TCSharedPointer<CLockState> pLockState = fg_Construct();
 
 			auto pTestLockThread = CThreadObject::fs_StartThread
 				(
@@ -490,12 +493,12 @@ namespace NTestActor2
 						{
 							{
 								DMibLock(Lock);
-								++nTestLockThread;
+								++pLockState->m_nTestLockThread;
 								for (int iExchange = 0; iExchange < 1024; ++iExchange)
 								{
-									if (TestLockValue.f_Exchange(1) != 0)
+									if (pLockState->m_TestLockValue.f_Exchange(1) != 0)
 										DMibPDebugBreak;
-									TestLockValue.f_Exchange(0);
+									pLockState->m_TestLockValue.f_Exchange(0);
 								}
 							}
 						}
@@ -512,11 +515,12 @@ namespace NTestActor2
 				auto Actor = fg_ConstructActor<CTestActor>();
 				auto LockActor = fg_ConstructActor<TCLockActor<int, NThread::CMutual>>(fg_Construct("MalterlibTestSeparateActorThread"), Object, Lock);
 
-				CActorSubscription OneshotAbortableTimer;
-				CActorSubscription ExactTimer;
-				CActorSubscription NormalTimer;
 				struct CState
 				{
+					NThread::CMutual m_TimersLock;
+					CActorSubscription m_OneshotAbortableTimer;
+					CActorSubscription m_ExactTimer;
+					CActorSubscription m_NormalTimer;
 					NAtomic::TCAtomic<umint> m_nExpectedHandlers{1};
 					NAtomic::TCAtomic<bool> m_bHandledTimer0;
 					NAtomic::TCAtomic<bool> m_bHandledTimer1;
@@ -532,18 +536,18 @@ namespace NTestActor2
 				{
 					++pState->m_nExpectedHandlers;
 					LockActor.f_Bind<&TCLockActor<int, NThread::CMutual>::f_Lock>()
-						> LocalActor / [&](NMib::NConcurrency::TCAsyncResult<TCLockActor<int, NThread::CMutual>::CLockReference> &&_Result)
+						> LocalActor / [pState, pLockState](NMib::NConcurrency::TCAsyncResult<TCLockActor<int, NThread::CMutual>::CLockReference> &&_Result)
 						{
 							auto &LockResult = *_Result;
 							++(*LockResult);
 
-							++nTestLockActor;
+							++pLockState->m_nTestLockActor;
 
 							for (int iExchange = 0; iExchange < 1024; ++iExchange)
 							{
-								if (TestLockValue.f_Exchange(1) != 0)
+								if (pLockState->m_TestLockValue.f_Exchange(1) != 0)
 									DMibPDebugBreak;
-								TestLockValue.f_Exchange(0);
+								pLockState->m_TestLockValue.f_Exchange(0);
 							}
 
 							if (--pState->m_nExpectedHandlers == 0)
@@ -586,11 +590,11 @@ namespace NTestActor2
 								co_return {};
 							}
 						)
-						> LocalActor / [&](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
+						> LocalActor / [pState](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
 						{
-							DMibLock(TimersLock);
-							if (OneshotAbortableTimer.f_IsEmpty())
-								OneshotAbortableTimer = fg_Move(*_Result);
+							DMibLock(pState->m_TimersLock);
+							if (pState->m_OneshotAbortableTimer.f_IsEmpty())
+								pState->m_OneshotAbortableTimer = fg_Move(*_Result);
 							if (--pState->m_nExpectedHandlers == 0)
 								pState->m_HandlersFinished.f_SetSignaled();
 						}
@@ -614,10 +618,10 @@ namespace NTestActor2
 								co_return {};
 							}
 						)
-						> LocalActor / [&](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
+						> LocalActor / [pState](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
 						{
-							DMibLock(TimersLock);
-							OneshotAbortableTimer = fg_Move(*_Result);
+							DMibLock(pState->m_TimersLock);
+							pState->m_OneshotAbortableTimer = fg_Move(*_Result);
 							if (--pState->m_nExpectedHandlers == 0)
 								pState->m_HandlersFinished.f_SetSignaled();
 						}
@@ -637,11 +641,11 @@ namespace NTestActor2
 								co_return {};
 							}
 						)
-						> LocalActor / [&](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
+						> LocalActor / [pState](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
 						{
-							DMibLock(TimersLock);
-							if (!NormalTimer.f_IsEmpty())
-								NormalTimer = fg_Move(*_Result);
+							DMibLock(pState->m_TimersLock);
+							if (!pState->m_NormalTimer.f_IsEmpty())
+								pState->m_NormalTimer = fg_Move(*_Result);
 							if (--pState->m_nExpectedHandlers == 0)
 								pState->m_HandlersFinished.f_SetSignaled();
 						}
@@ -665,10 +669,10 @@ namespace NTestActor2
 								co_return {};
 							}
 						)
-						> LocalActor / [&](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
+						> LocalActor / [pState](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
 						{
-							DMibLock(TimersLock);
-							NormalTimer = fg_Move(*_Result);
+							DMibLock(pState->m_TimersLock);
+							pState->m_NormalTimer = fg_Move(*_Result);
 							if (--pState->m_nExpectedHandlers == 0)
 								pState->m_HandlersFinished.f_SetSignaled();
 						}
@@ -692,10 +696,10 @@ namespace NTestActor2
 								co_return {};
 							}
 						)
-						> LocalActor / [&](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
+						> LocalActor / [pState](NMib::NConcurrency::TCAsyncResult<CActorSubscription> &&_Result)
 						{
-							DMibLock(TimersLock);
-							ExactTimer = fg_Move(*_Result);
+							DMibLock(pState->m_TimersLock);
+							pState->m_ExactTimer = fg_Move(*_Result);
 							if (--pState->m_nExpectedHandlers == 0)
 								pState->m_HandlersFinished.f_SetSignaled();
 						}
@@ -703,7 +707,8 @@ namespace NTestActor2
 				}
 
 				++pState->m_nExpectedHandlers;
-				LockActor(&TCLockActor<int, NThread::CMutual>::f_Lock) > LocalActor / [&](NMib::NConcurrency::TCAsyncResult<TCLockActor<int, NThread::CMutual>::CLockReference> &&_Result)
+				LockActor(&TCLockActor<int, NThread::CMutual>::f_Lock)
+					> LocalActor / [pState](NMib::NConcurrency::TCAsyncResult<TCLockActor<int, NThread::CMutual>::CLockReference> &&_Result)
 					{
 						auto &Lock = *_Result;
 						++(*Lock);
@@ -712,7 +717,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue) > LocalActor / [&, Actor](NMib::NConcurrency::TCAsyncResult<void> &&_Result)
+				Actor(&CTestActor::f_TestValue) > LocalActor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<void> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -720,7 +725,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestPromise) > LocalActor / [&, Actor](NMib::NConcurrency::TCAsyncResult<void> &&_Result)
+				Actor(&CTestActor::f_TestPromise) > LocalActor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<void> &&_Result)
 					{
 						_Result.f_Get();
 						if (--pState->m_nExpectedHandlers == 0)
@@ -728,7 +733,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestPromiseRet) > LocalActor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestPromiseRet) > LocalActor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -736,7 +741,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -745,7 +750,7 @@ namespace NTestActor2
 				;
 				++pState->m_nExpectedHandlers;
 				Actor(&CTestActor::f_TestValue1, 1) + Actor(&CTestActor::f_TestValue2, 1, 2)
-					> Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result0, NMib::NConcurrency::TCAsyncResult<int> &&_Result1)
+					> Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result0, NMib::NConcurrency::TCAsyncResult<int> &&_Result1)
 					{
 						DMibCheck(_Result0);
 						DMibCheck(_Result1);
@@ -755,7 +760,7 @@ namespace NTestActor2
 				;
 				++pState->m_nExpectedHandlers;
 				Actor(&CTestActor::f_TestValue1, 1) + Actor(&CTestActor::f_TestValue2, 1, 2) + Actor(&CTestActor::f_TestValue3, 1, 2, 3)
-					> Actor / [&, Actor]
+					> Actor / [pState, Actor]
 					(NMib::NConcurrency::TCAsyncResult<int> &&_Result0, NMib::NConcurrency::TCAsyncResult<int> &&_Result1, NMib::NConcurrency::TCAsyncResult<int> &&_Result2)
 					{
 						DMibCheck(_Result0);
@@ -767,7 +772,7 @@ namespace NTestActor2
 				;
 				++pState->m_nExpectedHandlers;
 				Actor(&CTestActor::f_TestValue1, 1) + Actor(&CTestActor::f_TestValue2, 1, 2) + Actor(&CTestActor::f_TestValue3, 1, 2, 3) + Actor(&CTestActor::f_TestValue4, 1, 2, 3, 4)
-					> Actor / [&, Actor]
+					> Actor / [pState, Actor]
 					(
 						NMib::NConcurrency::TCAsyncResult<int> &&_Result0
 						, NMib::NConcurrency::TCAsyncResult<int> &&_Result1
@@ -789,7 +794,7 @@ namespace NTestActor2
 					+ Actor(&CTestActor::f_TestValue3, 1, 2, 3)
 					+ Actor(&CTestActor::f_TestValue4, 1, 2, 3, 4)
 					+ Actor(&CTestActor::f_TestValue5, 1, 2, 3, 4, 5)
-					> Actor / [&, Actor]
+					> Actor / [pState, Actor]
 					(
 						NMib::NConcurrency::TCAsyncResult<int> &&_Result0
 						, NMib::NConcurrency::TCAsyncResult<int> &&_Result1
@@ -814,7 +819,7 @@ namespace NTestActor2
 					+ Actor(&CTestActor::f_TestValue4, 1, 2, 3, 4)
 					+ Actor(&CTestActor::f_TestValue5, 1, 2, 3, 4, 5)
 					+ Actor(&CTestActor::f_TestValue6, 1, 2, 3, 4, 5, 6)
-					> Actor / [&, Actor]
+					> Actor / [pState, Actor]
 					(
 						NMib::NConcurrency::TCAsyncResult<int> &&_Result0
 						, NMib::NConcurrency::TCAsyncResult<int> &&_Result1
@@ -842,7 +847,7 @@ namespace NTestActor2
 					+ Actor(&CTestActor::f_TestValue5, 1, 2, 3, 4, 5)
 					+ Actor(&CTestActor::f_TestValue6, 1, 2, 3, 4, 5, 6)
 					+ Actor(&CTestActor::f_TestValue7, 1, 2, 3, 4, 5, 6, 7)
-					> Actor / [&, Actor]
+					> Actor / [pState, Actor]
 					(
 						NMib::NConcurrency::TCAsyncResult<int> &&_Result0
 						, NMib::NConcurrency::TCAsyncResult<int> &&_Result1
@@ -873,7 +878,7 @@ namespace NTestActor2
 					+ Actor(&CTestActor::f_TestValue6, 1, 2, 3, 4, 5, 6)
 					+ Actor(&CTestActor::f_TestValue7, 1, 2, 3, 4, 5, 6, 7)
 					+ Actor(&CTestActor::f_TestValue8, 1, 2, 3, 4, 5, 6, 7, 8)
-					> Actor / [&, Actor]
+					> Actor / [pState, Actor]
 					(
 						NMib::NConcurrency::TCAsyncResult<int> &&_Result0
 						, NMib::NConcurrency::TCAsyncResult<int> &&_Result1
@@ -899,7 +904,7 @@ namespace NTestActor2
 				;
 
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue2, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue2, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -907,7 +912,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue3, 1, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue3, 1, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -915,7 +920,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue4, 1, 1, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue4, 1, 1, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -923,7 +928,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue5, 1, 1, 1, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue5, 1, 1, 1, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -931,7 +936,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue6, 1, 1, 1, 1, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue6, 1, 1, 1, 1, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -939,7 +944,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue7, 1, 1, 1, 1, 1, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue7, 1, 1, 1, 1, 1, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -947,7 +952,7 @@ namespace NTestActor2
 					}
 				;
 				++pState->m_nExpectedHandlers;
-				Actor(&CTestActor::f_TestValue8, 1, 1, 1, 1, 1, 1, 1, 1) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
+				Actor(&CTestActor::f_TestValue8, 1, 1, 1, 1, 1, 1, 1, 1) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<int> &&_Result)
 					{
 						DMibCheck(_Result);
 						if (--pState->m_nExpectedHandlers == 0)
@@ -960,7 +965,7 @@ namespace NTestActor2
 
 				++pState->m_nExpectedHandlers;
 
-				fg_AllDoneWrapped(VectorResults) > Actor / [&, Actor](NMib::NConcurrency::TCAsyncResult<NMib::NContainer::TCVector<NMib::NConcurrency::TCAsyncResult<int>>> &&_Result)
+				fg_AllDoneWrapped(VectorResults) > Actor / [pState, Actor](NMib::NConcurrency::TCAsyncResult<NMib::NContainer::TCVector<NMib::NConcurrency::TCAsyncResult<int>>> &&_Result)
 					{
 						[[maybe_unused]] umint Results = 0;
 						for (auto iIter = (*_Result).f_GetIterator(); iIter; ++iIter)
@@ -1017,10 +1022,10 @@ namespace NTestActor2
 				// The repeating timers keep firing until their subscriptions are destroyed
 				NContainer::TCVector<CActorSubscription> TimerSubscriptions;
 				{
-					DMibLock(TimersLock);
-					TimerSubscriptions.f_Insert(fg_Move(OneshotAbortableTimer));
-					TimerSubscriptions.f_Insert(fg_Move(ExactTimer));
-					TimerSubscriptions.f_Insert(fg_Move(NormalTimer));
+					DMibLock(pState->m_TimersLock);
+					TimerSubscriptions.f_Insert(fg_Move(pState->m_OneshotAbortableTimer));
+					TimerSubscriptions.f_Insert(fg_Move(pState->m_ExactTimer));
+					TimerSubscriptions.f_Insert(fg_Move(pState->m_NormalTimer));
 				}
 
 				for (auto &Subscription : TimerSubscriptions)
@@ -1032,10 +1037,10 @@ namespace NTestActor2
 				Actor->f_BlockDestroy();
 				LockActor->f_BlockDestroy();
 
-				DMibLock(TimersLock);
+				DMibLock(pState->m_TimersLock);
 			}
 
-			//DMibTrace("nTestLockThread: {} nTestLockActor: {}\r\n", nTestLockThread.f_Load(), nTestLockActor.f_Load());
+			//DMibTrace("nTestLockThread: {} nTestLockActor: {}\r\n", pLockState->m_nTestLockThread.f_Load(), pLockState->m_nTestLockActor.f_Load());
 		};
 	}
 

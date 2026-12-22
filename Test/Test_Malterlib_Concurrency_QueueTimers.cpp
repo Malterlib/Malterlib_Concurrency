@@ -407,16 +407,23 @@ namespace NMib::NConcurrency
 				auto LowActor = fg_ConstructActor<CLowQueueTimerTarget>();
 				auto DestroyLowActor = co_await fg_AsyncDestroy(LowActor);
 				LowActor->f_SetFixedQueue(0);
-				auto *pExpected = fg_TimerActor(LowActor).f_Get();
+				auto Expected = fg_TempCopy(fg_TimerActor(LowActor));
 				auto &Manager = LowActor->f_ConcurrencyManager();
 				TCPromise<bool> Matches;
 				Manager.f_DispatchToQueue
 					(
 						EPriority_Low
 						, 0
-						, [Matches, pExpected, pManager = &Manager](CConcurrencyThreadLocal &_ThreadLocal)
+						, [Matches, Expected, LowActor](CConcurrencyThreadLocal &_ThreadLocal)
 						{
-							Matches.f_SetResult(!_ThreadLocal.m_pCurrentlyProcessingActorHolder && fg_TimerActor().f_Get() == pExpected && pManager->f_GetTimerActor().f_Get() == pExpected);
+							auto *pExpected = Expected.f_Get();
+							Matches.f_SetResult
+								(
+									!_ThreadLocal.m_pCurrentlyProcessingActorHolder
+									&& fg_TimerActor().f_Get() == pExpected
+									&& LowActor->f_ConcurrencyManager().f_GetTimerActor().f_Get() == pExpected
+								)
+							;
 						}
 					)
 				;

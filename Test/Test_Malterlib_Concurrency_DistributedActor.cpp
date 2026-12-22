@@ -2683,10 +2683,20 @@ void CDistributedActor_Tests::fp_BasicTests(NStr::CStr const &_Address)
 		TCDistributedActor<CDistributedActorBase> m_RemoteActor;
 		umint m_nRemoteEvents = 0;
 		bool m_bRemoved = false;
+		CActorSubscription m_RemoteActorsSubscription;
 	};
 
 	TCSharedPointer<CState> pState = fg_Construct();
-	CActorSubscription RemoteActorsSubscription;
+	auto ClearSubscription = g_OnScopeExit / [&]
+		{
+			// The subscription's functors hold the state
+			CActorSubscription RemoteActorsSubscription;
+			{
+				DMibLock(pState->m_Lock);
+				RemoteActorsSubscription = fg_Move(pState->m_RemoteActorsSubscription);
+			}
+		}
+	;
 
 	auto &ConcurrentActor = fg_ConcurrentActor();
 
@@ -2718,10 +2728,10 @@ void CDistributedActor_Tests::fp_BasicTests(NStr::CStr const &_Address)
 				co_return {};
 			}
 		)
-		> ConcurrentActor / [&](TCAsyncResult<CActorSubscription> &&_Result)
+		> ConcurrentActor / [pState](TCAsyncResult<CActorSubscription> &&_Result)
 		{
 			DMibLock(pState->m_Lock);
-			RemoteActorsSubscription = fg_Move(*_Result);
+			pState->m_RemoteActorsSubscription = fg_Move(*_Result);
 			pState->m_RemoteEvent.f_Signal();
 			++pState->m_nRemoteEvents;
 		}
@@ -2753,7 +2763,7 @@ void CDistributedActor_Tests::fp_BasicTests(NStr::CStr const &_Address)
 		DMibAssertFalse(bTimedOutWatingForActor);
 		DMibAssert(pState->m_nRemoteEvents, ==, 2);
 		DMibAssertTrue(pState->m_RemoteActor);
-		DMibAssertTrue(RemoteActorsSubscription);
+		DMibAssertTrue(pState->m_RemoteActorsSubscription);
 	}
 
 	pState->m_RemoteActor.f_CallActor(&CDistributedActorBase::f_AddIntVirtual)(5).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);

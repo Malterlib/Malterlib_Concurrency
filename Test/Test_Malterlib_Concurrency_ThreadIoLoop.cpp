@@ -174,18 +174,18 @@ namespace
 			DMibExpect(Reports, ==, 2);
 
 			DMibTestPath("Deregister");
-			bool bRemoved = false;
+			NStorage::TCSharedPointer<bool> pRemoved = fg_Construct(false);
 			pLoop->f_DeregisterAsync
 				(
 					pRegistration
-					, [&]
+					, [pRemoved]
 					{
-						bRemoved = true;
+						*pRemoved = true;
 					}
 				)
 			;
 
-			while (!bRemoved)
+			while (!*pRemoved)
 				pLoop->f_WaitAndDispatch();
 			pLoop->f_PollAndDispatch();
 

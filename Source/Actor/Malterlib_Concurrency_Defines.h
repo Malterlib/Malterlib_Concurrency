@@ -385,7 +385,7 @@ namespace NMib::NConcurrency
 		DMibSuppressUndefinedSanitizer TCActor &operator = (TCActor<tf_CActor> const &_Other);
 		template <typename tf_CActor>
 		DMibSuppressUndefinedSanitizer TCActor &operator = (TCActor<tf_CActor> &&_Other);
-		CActorInternal *operator -> () const;
+		DMibReturnsReachable() CActorInternal *operator -> () const;
 		CActorInternal *f_Get() const;
 		void f_Clear();
 		bool f_IsEmpty() const;

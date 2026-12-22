@@ -39,8 +39,8 @@ namespace NMib::NConcurrency
 		TCActorInternal(CConcurrencyManager *_pConcurrencyManager, NStorage::TCSharedPointer<ICDistributedActorData> &&_pDistributedActorData, tf_CP0 &&_P0);
 		~TCActorInternal();
 
-		inline_always t_CActor &f_AccessInternal();
-		inline_always t_CActor const &f_AccessInternal() const;
+		DMibReturnsReachable() inline_always t_CActor &f_AccessInternal();
+		DMibReturnsReachable() inline_always t_CActor const &f_AccessInternal() const;
 
 		inline_always CConcurrencyManager &f_ConcurrencyManager() const;
 		inline_always EPriority f_GetPriority() const;

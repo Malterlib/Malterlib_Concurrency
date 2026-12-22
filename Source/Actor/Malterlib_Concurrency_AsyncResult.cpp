@@ -36,9 +36,6 @@ namespace NMib::NConcurrency
 	{
 		using namespace NException;
 
-		if (this == &_Other)
-			return *this;
-
 		if (f_DataType() == EDataType_Exception)
 			m_pException.~CExceptionPointer();
 
@@ -53,9 +50,6 @@ namespace NMib::NConcurrency
 	inline_always_lto auto CAsyncResult::CDataUnion::operator = (CDataUnion &&_Other) -> CDataUnion &
 	{
 		using namespace NException;
-
-		if (this == &_Other)
-			return *this;
 
 		if (f_DataType() == EDataType_Exception)
 			m_pException.~CExceptionPointer();
@@ -78,8 +72,29 @@ namespace NMib::NConcurrency
 	CAsyncResult::CAsyncResult(CAsyncResult const &_Other) = default;
 	CAsyncResult::CAsyncResult(CAsyncResult &&_Other) = default;
 	CAsyncResult::CAsyncResult() = default;
-	CAsyncResult &CAsyncResult::operator = (CAsyncResult const &_Other) = default;
-	CAsyncResult &CAsyncResult::operator = (CAsyncResult &&_Other) = default;
+	CAsyncResult &CAsyncResult::operator = (CAsyncResult const &_Other)
+	{
+		if (this == &_Other)
+			return *this;
+
+		mp_Data = _Other.mp_Data;
+#if DMibConfig_Concurrency_DebugActorCallstacks
+		m_Callstacks = _Other.m_Callstacks;
+#endif
+		return *this;
+	}
+
+	CAsyncResult &CAsyncResult::operator = (CAsyncResult &&_Other)
+	{
+		if (this == &_Other)
+			return *this;
+
+		mp_Data = fg_Move(_Other.mp_Data);
+#if DMibConfig_Concurrency_DebugActorCallstacks
+		m_Callstacks = fg_Move(_Other.m_Callstacks);
+#endif
+		return *this;
+	}
 
 	NException::CExceptionPointer const &CAsyncResult::f_ExceptionPointer() const
 	{

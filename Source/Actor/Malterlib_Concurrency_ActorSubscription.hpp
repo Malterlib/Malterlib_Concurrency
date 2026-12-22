@@ -10,7 +10,7 @@ namespace NMib::NConcurrency
 	{
 	}
 
-	inline CActorSubscriptionHelperWithActor CActorSubscriptionHelper::operator () (DMibKeepsArgument TCActor<> const &_Actor) const
+	inline CActorSubscriptionHelperWithActor CActorSubscriptionHelper::operator () (DMibReturnsPart() TCActor<> const &_Actor) const
 	{
 		return CActorSubscriptionHelperWithActor(_Actor);
 	}

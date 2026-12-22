@@ -50,7 +50,7 @@ namespace NMib::NConcurrency
 		>
 		inline CActorSubscription operator / (tf_FCleanup &&_fCleanup) const;
 
-		inline CActorSubscriptionHelperWithActor operator () (DMibKeepsArgument TCActor<> const &_Actor) const;
+		inline CActorSubscriptionHelperWithActor operator () (DMibReturnsPart() TCActor<> const &_Actor) const;
 	};
 
 	struct CBlockingActorSubscriptionHelper

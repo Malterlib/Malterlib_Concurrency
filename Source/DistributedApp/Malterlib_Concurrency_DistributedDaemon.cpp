@@ -597,6 +597,8 @@ namespace NMib::NConcurrency
 		;
 	}
 
+	// On Linux a command for the app collects the client info, which reads the terminal's login record, so call this on the
+	// main thread with SIGALRM not blocked
 	aint CDistributedDaemon::f_Run()
 	{
 		if (!m_pRunLoop)

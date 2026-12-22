@@ -41,6 +41,33 @@ namespace NMib::NConcurrency
 		_Stream % m_bClipboardSupported;
 	}
 
+	// The protocol has no representation for missing client info: it is sent as one without a platform family, which every
+	// client that reports its info sets
+	template <typename tf_CStream>
+	void CCommandLineClientInfo::fs_StreamOptional(tf_CStream &_Stream, NStorage::TCOptional<CCommandLineClientInfo> &_ClientInfo)
+	{
+		if (_Stream.f_GetVersion() < ICCommandLine::EProtocolVersion_SupportClientInfo)
+		{
+			if constexpr (tf_CStream::mc_bConsume)
+				_ClientInfo.f_Clear();
+
+			return;
+		}
+
+		if constexpr (tf_CStream::mc_bConsume)
+		{
+			CCommandLineClientInfo ClientInfo;
+			_Stream >> ClientInfo;
+
+			if (ClientInfo.m_PlatformFamily.f_IsEmpty())
+				_ClientInfo.f_Clear();
+			else
+				_ClientInfo = fg_Move(ClientInfo);
+		}
+		else
+			_Stream << _ClientInfo.f_Get(CCommandLineClientInfo{});
+	}
+
 	template <typename tf_CStream>
 	void ICCommandLineControl::CScreenChange::f_Stream(tf_CStream &_Stream)
 	{
@@ -62,8 +89,7 @@ namespace NMib::NConcurrency
 			_Stream % m_CommandLineGlyphHeight;
 		}
 		_Stream % m_AnsiFlags;
-		if (_Stream.f_GetVersion() >= ICCommandLine::EProtocolVersion_SupportClientInfo)
-			_Stream % m_ClientInfo;
+		CCommandLineClientInfo::fs_StreamOptional(_Stream, m_ClientInfo);
 	}
 
 	template <typename tf_CStream>

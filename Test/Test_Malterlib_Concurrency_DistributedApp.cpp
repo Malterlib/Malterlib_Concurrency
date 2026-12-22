@@ -169,10 +169,33 @@ namespace
 
 		Section.f_RegisterCommand
 			(
+				{"Names"_o= _o["--test-clipboard-refused"], "Description"_o= "Return 1 when a client without clipboard support refuses clipboard calls."}
+				, [](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
+				{
+					// A client that reports clipboard support would change the clipboard of the machine running the test
+					if (_pCommandLine->f_SupportsClipboard())
+						co_return 0;
+
+					auto &ControlActor = _pCommandLine->m_ControlActor;
+
+					// Only try to write after a refused read, so that a client that stops refusing reads leaves the clipboard alone
+					auto GetResult = co_await ControlActor.f_CallActor(&ICCommandLineControl::f_Clipboard_GetText)().f_Wrap();
+					if (GetResult || GetResult.f_GetExceptionStr().f_Find("has no clipboard access") < 0)
+						co_return 0;
+
+					auto SetResult = co_await ControlActor.f_CallActor(&ICCommandLineControl::f_Clipboard_SetText)(CStrIO(CStr("Text"))).f_Wrap();
+
+					co_return !SetResult && SetResult.f_GetExceptionStr().f_Find("has no clipboard access") >= 0 ? 1 : 0;
+				}
+			)
+		;
+
+		Section.f_RegisterCommand
+			(
 				{"Names"_o= _o["--test-remote-session"], "Description"_o= "Return 1 for a session through the app's listener."}
 				, [](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
 				{
-					co_return _pCommandLine->m_ClientInfo.m_UTCOffsetSeconds ? 1 : 0;
+					co_return _pCommandLine->m_ClientInfo && _pCommandLine->m_ClientInfo->m_UTCOffsetSeconds ? 1 : 0;
 				}
 			)
 		;
@@ -492,6 +515,49 @@ namespace
 							}
 						}
 						, "TestDistAppCommandLineActor"
+					)
+				;
+			};
+
+			DMibTestSuite("ClipboardRefused")
+			{
+				// The child runs as in an SSH session, where the client reports no clipboard support on every platform
+				if (!(NTest::fg_TestReportFlags() & NTest::ETestReportFlag_ProcessRecursive))
+				{
+					NProcess::CProcessLaunchParams LaunchParams;
+					LaunchParams.m_Environment["SSH_CONNECTION"] = "192.0.2.1 50000 192.0.2.2 22";
+					LaunchParams.m_bMergeEnvironment = true;
+
+					CStr Output;
+					CStr Error;
+					uint32 ExitCode = 1;
+					bool bLaunched = NProcess::CProcessLaunch::fs_LaunchBlock
+						(
+							NFile::CFile::fs_GetProgramPath()
+							, {"--test", NTest::fg_TestGetCurrentPath(), "--process-recursive"}
+							, Output
+							, Error
+							, ExitCode
+							, LaunchParams
+						)
+					;
+
+					DMibExpectTrue(bLaunched);
+					DMibExpect(ExitCode, ==, 0);
+					if (ExitCode)
+						DMibConErrOut("{}{}", Output, Error);
+
+					return;
+				}
+
+				fp_RunTests
+					(
+						[](CDistributedAppCommandLineClient &_Client)
+						{
+							aint Refused = _Client.f_RunCommandLine(fg_CreateVector<CStr>("App", "--test-clipboard-refused"));
+							DMibExpect(Refused, ==, 1);
+						}
+						, "TestDistAppCommandLineClipboardRefused"
 					)
 				;
 			};

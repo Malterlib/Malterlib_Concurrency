@@ -99,6 +99,8 @@ namespace NMib::NConcurrency
 		pInternal->m_RunHelper.f_Stop();
 	}
 
+	// On Linux a command for the app collects the client info, which reads the terminal's login record, so call this on the
+	// main thread with SIGALRM not blocked
 	aint CDistributedUIApp::f_Run()
 	{
 		mp_pInternal = fg_Construct();

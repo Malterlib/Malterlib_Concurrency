@@ -28,23 +28,27 @@ namespace NMib::NConcurrency
 
 	constexpr EClientPlatform fg_GetLocalClientPlatform();
 
-	// Client-host facts unavailable locally for remote clients, including environment-based terminal identity.
+	// What the command line client reports about where it runs: its host's platform family and terminal environment, and
+	// the platform and clipboard of the user's seat, which in an SSH session is another machine than the client's host.
+	// Info without a platform family arrives as no info at all (see fs_StreamOptional), so set it in any info you send.
 	struct CCommandLineClientInfo
 	{
 		template <typename tf_CStream>
 		void f_Stream(tf_CStream &_Stream);
 
 		static CCommandLineClientInfo fs_CollectLocal(bool _bRemoteApp);
+		template <typename tf_CStream>
+		static void fs_StreamOptional(tf_CStream &_Stream, NStorage::TCOptional<CCommandLineClientInfo> &_ClientInfo);
 
-		NStr::CStr m_PlatformFamily;                    // Exact compile time platform family, DMibStringize(DPlatformFamily)
-		NStr::CStr m_Terminal;                          // $TERM
-		NStr::CStr m_TerminalProgram;                   // $TERM_PROGRAM
-		NStr::CStr m_TerminalProgramVersion;            // $TERM_PROGRAM_VERSION
-		NStr::CStr m_ColorTerm;                         // $COLORTERM
-		NStr::CStr m_Locale;                            // $LC_ALL falling back to $LANG
-		EClientPlatform m_Platform = EClientPlatform::mc_Unknown;
-		NStorage::TCOptional<int32> m_UTCOffsetSeconds; // Client UTC offset captured for a remote session; unset for local sessions.
-		bool m_bClipboardSupported = false;
+		NStr::CStr m_PlatformFamily;                              // Exact compile time platform family, DMibStringize(DPlatformFamily)
+		NStr::CStr m_Terminal;                                    // $TERM
+		NStr::CStr m_TerminalProgram;                             // $TERM_PROGRAM
+		NStr::CStr m_TerminalProgramVersion;                      // $TERM_PROGRAM_VERSION
+		NStr::CStr m_ColorTerm;                                   // $COLORTERM
+		NStr::CStr m_Locale;                                      // $LC_ALL falling back to $LANG
+		EClientPlatform m_Platform = EClientPlatform::mc_Unknown; // The seat's platform; unknown in an SSH session, where the seat is another machine
+		NStorage::TCOptional<int32> m_UTCOffsetSeconds;           // Client UTC offset captured for a remote session; unset for local sessions.
+		bool m_bClipboardSupported = false;                       // The client serves the seat's clipboard, which it can't in an SSH session
 	};
 
 	using FCommandLineRequestHandler = NFunction::TCFunctionMovable
@@ -156,7 +160,8 @@ namespace NMib::NConcurrency
 		virtual NConcurrency::TCFuture<void> f_StdErr(NStr::CStrIO _Output) = 0;
 		virtual NConcurrency::TCFuture<void> f_StdErrBinary(NContainer::CIOByteVector _Output) = 0;
 
-		// Clipboard access targets the client host, including for remote applications.
+		// Clipboard access targets the client host, including for remote applications. Check CCommandLineControl::f_SupportsClipboard
+		// first: a client that reported no clipboard support refuses it, but older clients with the same protocol version don't.
 		virtual NConcurrency::TCFuture<void> f_Clipboard_SetText(NStr::CStrIO _Text) = 0;
 		virtual NConcurrency::TCFuture<NStr::CStrIO> f_Clipboard_GetText() = 0;
 
@@ -230,7 +235,7 @@ namespace NMib::NConcurrency
 		uint32 m_CommandLineGlyphWidth = 0;
 		uint32 m_CommandLineGlyphHeight = 0;
 		NCommandLine::EAnsiEncodingFlag m_AnsiFlags = NCommandLine::EAnsiEncodingFlag_None;
-		CCommandLineClientInfo m_ClientInfo;
+		NStorage::TCOptional<CCommandLineClientInfo> m_ClientInfo; // Unset without a client that reports it; info without m_PlatformFamily arrives unset after streaming
 
 	private:
 		static TCFuture<void> fsp_SendBinary(CCommandLineControl const &_This, uint8 const *_pData, umint _DataLen, bool _bStdErr);

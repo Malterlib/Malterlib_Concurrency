@@ -66,6 +66,7 @@ namespace NMib::NConcurrency
 					NStorage::TCSharedPointer<FCommandLineRequestHandlerActorFunctor> const &_pHandleRequest
 					, NEncoding::CEJsonSorted &&_Params
 					, NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop
+					, bool _bClipboardSupported
 				)
 			;
 
@@ -121,6 +122,7 @@ namespace NMib::NConcurrency
 
 			COnScopeExitShared mp_ScreenChangeWatcher; // Held only while both a screen subscriber and an input registration exist.
 			bool mp_bCancelled = false;
+			bool mp_bClipboardSupported = false;       // As reported in CCommandLineClientInfo::m_bClipboardSupported
 		};
 
 		CCommandLineControlActor::CCommandLineControlActor
@@ -128,10 +130,12 @@ namespace NMib::NConcurrency
 				NStorage::TCSharedPointer<FCommandLineRequestHandlerActorFunctor> const &_pHandleRequest
 				, NEncoding::CEJsonSorted &&_Params
 				, NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop
+				, bool _bClipboardSupported
 			)
 			: mp_pHandleRequest(_pHandleRequest)
 			, mp_Params(fg_Move(_Params))
 			, mp_pRunLoop(_pRunLoop)
+			, mp_bClipboardSupported(_bClipboardSupported)
 		{
 		}
 
@@ -289,6 +293,9 @@ namespace NMib::NConcurrency
 			if (auto pDestroyed = fp_CheckDestroyed())
 				co_return pDestroyed;
 
+			if (!mp_bClipboardSupported)
+				co_return DMibErrorInstance("The command line client has no clipboard access");
+
 			if (!NSys::fg_Clipboard_SetText(_Text))
 				co_return DMibErrorInstance("Failed to store text in the system clipboard");
 
@@ -299,6 +306,9 @@ namespace NMib::NConcurrency
 		{
 			if (auto pDestroyed = fp_CheckDestroyed())
 				co_return pDestroyed;
+
+			if (!mp_bClipboardSupported)
+				co_return DMibErrorInstance("The command line client has no clipboard access");
 
 			NStr::CStr Text;
 
@@ -634,6 +644,8 @@ namespace NMib::NConcurrency
 		}
 	}
 
+	// Runs on the thread that called f_RunCommandLine, which must be the main thread with SIGALRM not blocked, since a command
+	// for an app collects the client info (CCommandLineClientInfo::fs_CollectLocal)
 	uint32 CDistributedAppCommandLineClient::fp_RunCommand(void const *_pCommand, NEncoding::CEJsonSorted &&_Params)
 	{
 		CDistributedAppCommandLineSpecification::CInternal::CCommand const *pCommand = fg_AutoStaticCast(_pCommand);
@@ -684,11 +696,14 @@ namespace NMib::NConcurrency
 				;
 			}
 
+			CCommandLineClientInfo ClientInfo = CCommandLineClientInfo::fs_CollectLocal(bRemoteApp);
+
 			TCDistributedActor<CCommandLineControlActor> ControlActor = DistributionManager->f_ConstructActor<CCommandLineControlActor>
 				(
 					Command.m_pHandleRequest
 					, Command.m_pHandleRequest ? NEncoding::CEJsonSorted(_Params) : NEncoding::CEJsonSorted()
 					, Internal.m_pRunLoop
+					, ClientInfo.m_bClipboardSupported
 				)
 			;
 
@@ -700,7 +715,7 @@ namespace NMib::NConcurrency
 			CommandLineControl.m_CommandLineGlyphWidth = mp_CommandLineGlyphWidth;
 			CommandLineControl.m_CommandLineGlyphHeight = mp_CommandLineGlyphHeight;
 			CommandLineControl.m_AnsiFlags = mp_AnsiFlags;
-			CommandLineControl.m_ClientInfo = CCommandLineClientInfo::fs_CollectLocal(bRemoteApp);
+			CommandLineControl.m_ClientInfo = fg_Move(ClientInfo);
 
 			struct CState
 			{
@@ -805,6 +820,8 @@ namespace NMib::NConcurrency
 		return 0;
 	}
 
+	// Call f_RunCommandLine on the main thread with SIGALRM not blocked: a command for an app collects the client info, which on
+	// Linux reads the terminal's login record (NSys::fg_ConsoleTerminalLoginIsRemote)
 	CDistributedAppCommandLineClient::CDistributedAppCommandLineClient
 		(
 			CDistributedAppActor_Settings const &_Settings
@@ -951,7 +968,9 @@ namespace NMib::NConcurrency
 	}
 
 	// _fMutateCommandLine adds commands that the code running the app owns, such as the daemon commands. It runs before
-	// fp_FinalizeCommandLine, so the app sees the complete command line there
+	// fp_FinalizeCommandLine, so the app sees the complete command line there. On Linux a command for the app collects the
+	// client info, which reads the terminal's login record, so run commands on the returned client on the main thread with
+	// SIGALRM not blocked
 	TCFuture<CDistributedAppCommandLineClient> CDistributedAppActor::f_GetCommandLineClient(NStorage::TCSharedPointer<CRunLoop> _pRunLoop, FMutateCommandLine _fMutateCommandLine)
 	{
 		auto &Internal = *mp_pInternal;

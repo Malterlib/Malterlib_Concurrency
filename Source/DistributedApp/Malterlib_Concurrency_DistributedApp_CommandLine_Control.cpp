@@ -13,6 +13,22 @@ namespace NMib::NConcurrency
 	using namespace NCommandLine;
 	using namespace NProcess;
 
+	namespace
+	{
+		// In an SSH session the client runs on the remote host, not at the user's seat: neither its clipboard nor its platform's
+		// keyboard conventions are the seat's. This relies on the SSH_CONNECTION or SSH_TTY that the session's processes inherit,
+		// or on the terminal's login record; a tmux or screen pane keeps the environment of when it was created.
+		bool fg_IsSSHSession()
+		{
+			CSystem &System = *fg_GetSys();
+
+			if (!System.f_GetEnvironmentVariable("SSH_CONNECTION").f_IsEmpty() || !System.f_GetEnvironmentVariable("SSH_TTY").f_IsEmpty())
+				return true;
+
+			return NSys::fg_ConsoleTerminalLoginIsRemote();
+		}
+	}
+
 	ICCommandLine::ICCommandLine()
 	{
 		DMibPublishActorFunction(ICCommandLine::f_RunCommandLine);
@@ -205,13 +221,16 @@ namespace NMib::NConcurrency
 		return m_ControlActor->f_InterfaceVersion() >= ICCommandLineControl::EProtocolVersion_SupportScreenChange;
 	}
 
-	// Local sessions share the time subsystem; only remote sessions need a captured clock offset.
+	// Local sessions share the time subsystem; only remote sessions need a captured clock offset. Call this on the main thread
+	// with SIGALRM not blocked: on Linux it reads the terminal's login record, see NSys::fg_ConsoleTerminalLoginIsRemote.
 	CCommandLineClientInfo CCommandLineClientInfo::fs_CollectLocal(bool _bRemoteApp)
 	{
 		CSystem &System = *fg_GetSys();
 
+		bool bSSHSession = fg_IsSSHSession();
+
 		CCommandLineClientInfo Info;
-		Info.m_Platform = fg_GetLocalClientPlatform();
+		Info.m_Platform = bSSHSession ? EClientPlatform::mc_Unknown : fg_GetLocalClientPlatform();
 		Info.m_PlatformFamily = DMibStringize(DPlatformFamily);
 		Info.m_Terminal = System.f_GetEnvironmentVariable("TERM");
 		Info.m_TerminalProgram = System.f_GetEnvironmentVariable("TERM_PROGRAM");
@@ -230,18 +249,19 @@ namespace NMib::NConcurrency
 			Info.m_UTCOffsetSeconds = int32(UTCOffset.f_GetSeconds());
 		}
 
-		Info.m_bClipboardSupported = NSys::fg_Clipboard_Supported();
+		Info.m_bClipboardSupported = !bSSHSession && NSys::fg_Clipboard_Supported();
 
 		return Info;
 	}
 
-	// Falls back to the local platform for peers that do not report client info.
+	// The platform at the user's seat; unknown in an SSH session. Falls back to the local platform for peers that do not
+	// report client info.
 	EClientPlatform CCommandLineControl::f_GetClientPlatform() const
 	{
-		if (m_ClientInfo.m_Platform == EClientPlatform::mc_Unknown)
+		if (!m_ClientInfo)
 			return fg_GetLocalClientPlatform();
 
-		return m_ClientInfo.m_Platform;
+		return m_ClientInfo->m_Platform;
 	}
 
 	bool CCommandLineControl::f_SupportsClipboard() const
@@ -252,7 +272,7 @@ namespace NMib::NConcurrency
 		if (m_ControlActor->f_InterfaceVersion() < ICCommandLineControl::EProtocolVersion_SupportClipboard)
 			return false;
 
-		return m_ClientInfo.m_bClipboardSupported;
+		return m_ClientInfo && m_ClientInfo->m_bClipboardSupported;
 	}
 
 	TCFuture<void> CCommandLineControl::f_Clipboard_SetText(CStrIO const &_Text) const

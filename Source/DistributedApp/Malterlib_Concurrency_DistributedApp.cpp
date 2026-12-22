@@ -1273,6 +1273,8 @@ namespace NMib::NConcurrency
 		}
 	}
 
+	// On Linux a command for the app collects the client info, which reads the terminal's login record, so call this on the
+	// main thread with SIGALRM not blocked
 	auto CRunDistributedAppHelper::f_RunCommandLine
 		(
 			NFunction::TCFunction<TCActor<CDistributedAppActor> ()> const &_fActorFactory
@@ -1492,6 +1494,8 @@ namespace NMib::NConcurrency
 		m_pRunLoop.f_Clear();
 	}
 
+	// On Linux a command for the app collects the client info, which reads the terminal's login record, so call this on the
+	// main thread with SIGALRM not blocked
 	auto fg_RunApp
 		(
 			NFunction::TCFunction<TCActor<CDistributedAppActor> ()> const &_fActorFactory

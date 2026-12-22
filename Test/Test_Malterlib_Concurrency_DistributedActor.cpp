@@ -2146,7 +2146,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Return Async Generator");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2165,7 +2165,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Return Async Generator Functor");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2194,7 +2194,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Return Async Generator Pipelined");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2213,7 +2213,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Return Async Generator Functor Pipelined");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2242,7 +2242,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Send Async Generator");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2267,7 +2267,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Send Async Generator Functor");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2296,7 +2296,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Send Async Generator Pipelined");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
@@ -2321,7 +2321,7 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 	}
 	{
 		DMibTestPath("Send Async Generator Functor Pipelined");
-		auto TestActor = fg_ConcurrentActor();
+		TCActor<CActor> TestActor = fg_ConcurrentActor();
 		CCurrentActorScope CurrentActorScope(fg_ConcurrencyThreadLocal(), TestActor);
 
 		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();

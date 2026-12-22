@@ -98,14 +98,16 @@ namespace NMib::NConcurrency
 
 	TCFuture<void> CDistributedAppActor::CLocalAppState::f_SaveStateDatabase()
 	{
-		CCurrentActorScope CurrentActor(fg_ConcurrencyThreadLocal(), fg_ThisActor(&mp_This));
+		TCActor<CActor> ThisActor = fg_ThisActor(&mp_This);
+		CCurrentActorScope CurrentActor(fg_ConcurrencyThreadLocal(), ThisActor);
 
 		return mp_This.fp_SaveStateDatabase();
 	}
 
 	TCFuture<void> CDistributedAppActor::CLocalAppState::f_SaveConfigDatabase()
 	{
-		CCurrentActorScope CurrentActor(fg_ConcurrencyThreadLocal(), fg_ThisActor(&mp_This));
+		TCActor<CActor> ThisActor = fg_ThisActor(&mp_This);
+		CCurrentActorScope CurrentActor(fg_ConcurrencyThreadLocal(), ThisActor);
 
 		return mp_This.fp_SaveConfigDatabase();
 	}
@@ -117,7 +119,8 @@ namespace NMib::NConcurrency
 
 	TCFuture<CDistributedAppSensorReporter::CSensorReporter> CDistributedAppActor::CLocalAppState::f_OpenSensorReporter(CDistributedAppSensorReporter::CSensorInfo _SensorInfo)
 	{
-		CCurrentActorScope CurrentActor(fg_ConcurrencyThreadLocal(), fg_ThisActor(&mp_This));
+		TCActor<CActor> ThisActor = fg_ThisActor(&mp_This);
+		CCurrentActorScope CurrentActor(fg_ConcurrencyThreadLocal(), ThisActor);
 
 		return mp_This.fp_OpenSensorReporter(fg_Move(_SensorInfo));
 	}

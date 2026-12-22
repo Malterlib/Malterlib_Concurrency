@@ -175,7 +175,7 @@ namespace NMib::NConcurrency
 	template <typename t_CActor>
 	template <typename tf_CActor>
 	TCActor<t_CActor>::TCActor(TCActor<tf_CActor> &&_Other)
-		: mp_pInternalActor(fg_StaticCast<t_CActor>(_Other.mp_pInternalActor))
+		: mp_pInternalActor(fg_StaticCast<t_CActor>(fg_Move(_Other.mp_pInternalActor)))
 	{
 		static_assert(NStorage::NPrivate::TCIsValidConversion<t_CActor, tf_CActor, CInternalActorAllocator, CInternalActorAllocator>::mc_Value, "Not a valid conversion");
 

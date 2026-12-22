@@ -32,11 +32,9 @@ namespace NMib::NConcurrency
 		else
 		{
 			m_Initialize = EInitialize_Failure;
-			m_pInitializeException = NException::fg_MakeException
-				(
-					DMibErrorInstanceWrapped("Trust manager failed to initialize: {}"_f << Result.f_GetExceptionStr(), fg_Move(Result).f_GetException(), false)
-				)
-			;
+			NStr::CStr Description = "Trust manager failed to initialize: {}"_f << Result.f_GetExceptionStr();
+			m_pInitializeException = NException::fg_MakeException(DMibErrorInstanceWrapped(Description, fg_Move(Result).f_GetException(), false));
+
 			co_return m_pInitializeException;
 		}
 

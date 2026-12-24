@@ -60,8 +60,7 @@ namespace NMib::NConcurrency
 	template <typename t_CType>
 	auto TCAsyncResult<t_CType>::operator = (TCAsyncResult &&_Other) -> TCAsyncResult &
 	{
-		if (this == &_Other)
-			return *this;
+		DMibFastCheck(this != &_Other);
 
 		if (mp_Data.f_DataType() == EDataType_HasBeenSet)
 			m_ResultAggregate.f_Destruct();

@@ -49,13 +49,6 @@ namespace
 				DMibAssertTrue(!!Result);
 				DMibExpect(Result->m_Value, ==, 5);
 			}
-
-			{
-				DMibTestPath("Move");
-				Result = fg_Move(Alias);
-				DMibAssertTrue(!!Result);
-				DMibExpect(Result->m_Value, ==, 5);
-			}
 		};
 
 		DMibTestSuite("Exception")
@@ -67,13 +60,6 @@ namespace
 			{
 				DMibTestPath("Copy");
 				Result = Alias;
-				DMibAssertFalse(!!Result);
-				DMibExpect(Result.f_GetExceptionStr(), ==, CStr("The error of the result"));
-			}
-
-			{
-				DMibTestPath("Move");
-				Result = fg_Move(Alias);
 				DMibAssertFalse(!!Result);
 				DMibExpect(Result.f_GetExceptionStr(), ==, CStr("The error of the result"));
 			}

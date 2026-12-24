@@ -69,10 +69,15 @@ namespace NMib::NConcurrency::NPrivate
 		NAtomic::TCAtomic<uint32> m_Generation = 0; // Stepped on disarm so a late failure cannot reopen a newer delivery's gate
 	};
 
-	template <typename t_CFunction>
-	struct TCActorFunctorCoalescedStorage : NFunction::TCFunctionMovable<typename TCAddRValueReferencesToFunctor<t_CFunction>::FType>
+	struct CActorFunctorCoalescedGateHolder
 	{
 		CActorFunctorCoalescedGate m_Gate;
+	};
+
+	// The function keeps a pointer to the gate, so the gate is in a base before it and outlives it
+	template <typename t_CFunction>
+	struct TCActorFunctorCoalescedStorage : CActorFunctorCoalescedGateHolder, NFunction::TCFunctionMovable<typename TCAddRValueReferencesToFunctor<t_CFunction>::FType>
+	{
 	};
 
 	template <typename t_CFunction, bool t_bCoalesced>

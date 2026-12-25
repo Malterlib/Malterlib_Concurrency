@@ -151,17 +151,6 @@ namespace NMib::NConcurrency
 				o_DaemonParams.f_SetActionParam(!_Params["Daemon_FailIfAdded"].f_Boolean());
 			else if (_Params.f_GetMember("Daemon_Wait"))
 				o_DaemonParams.f_SetActionParam(_Params["Daemon_Wait"].f_Boolean());
-			if (_Params.f_GetMember("Daemon_Daemonize"))
-			{
-				o_DaemonParams.f_SetDaemonize(true);
-				o_DaemonParams.f_SetValueForKey("-Daemonize", _Params["Daemon_Daemonize"].f_String());
-			}
-			if (_Params.f_GetMember("Daemon_DoStart"))
-				o_DaemonParams.f_SetKey("-DoStart", _Params["Daemon_DoStart"].f_Boolean());
-			if (_Params.f_GetMember("Daemon_DoStop"))
-				o_DaemonParams.f_SetValueForKey("-DoStop", NStr::CStr::fs_ToStr(_Params["Daemon_DoStop"].f_Float()));
-			if (_Params.f_GetMember("Daemon_DoStatus"))
-				o_DaemonParams.f_SetKey("-DoStatus", _Params["Daemon_DoStatus"].f_Boolean());
 			if (_Params.f_GetMember("Daemon_DetachConsole"))
 				o_DaemonParams.f_SetDetachConsole(_Params["Daemon_DetachConsole"].f_Boolean());
 			o_DaemonParams.f_SetDisableWriteDaemon(true); // Handled locally
@@ -626,43 +615,7 @@ namespace NMib::NConcurrency
 					}
 					, "Options"_o=
 					{
-						"Daemon_Daemonize?"_o=
-						{
-							"Names"_o= _o["--daemonize", "-Daemonize"]
-							, "Type"_o= ""
-							, "Description"_o= "Daemonizes the daemon on some platforms and writes its process ID to the specified file. [INTERNAL]"
-						}
-						, "Daemon_DoStart?"_o=
-						{
-							"Names"_o= _o["--do-start", "-DoStart"]
-							, "Type"_o= true
-							, "Description"_o= "Starts the daemon on some platform. [INTERNAL]"
-						}
-						, "Daemon_DoStop?"_o=
-						{
-							"Names"_o= _o["--do-stop", "-DoStop"]
-							, "Type"_o= 0.0
-							, "Description"_o= "Stops the daemon on some platform, and kills it after the specified number of seconds. [INTERNAL]"
-						}
-						, "Daemon_RunAsUser?"_o=
-						{
-							"Names"_o= _o["--run-as-user", "-RunAsUser"]
-							, "Type"_o= ""
-							, "Description"_o= "The user to run the daemon as on some platforms. [INTERNAL]"
-						}
-						, "Daemon_RunAsGroup?"_o=
-						{
-							"Names"_o= _o["--run-as-group", "-RunAsGroup"]
-							, "Type"_o= ""
-							, "Description"_o= "The group to run the daemon as on some platforms. [INTERNAL]"
-						}
-						, "Daemon_DoStatus?"_o=
-						{
-							"Names"_o= _o["--do-status", "-DoStatus"]
-							, "Type"_o= true
-							, "Description"_o= "Checks daemon status on some platform. [INTERNAL]"
-						}
-						, DaemonMaxShutdownTimeOption
+						DaemonMaxShutdownTimeOption
 					}
 				}
 				, [this](NEncoding::CEJsonSorted const &_Params, CDistributedAppCommandLineClient &_CommandLineClient) -> uint32

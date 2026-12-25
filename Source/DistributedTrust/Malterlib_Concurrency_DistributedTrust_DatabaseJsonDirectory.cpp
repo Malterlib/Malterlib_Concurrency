@@ -3,9 +3,11 @@
 
 #include "Malterlib_Concurrency_DistributedTrust_DatabaseJsonDirectory.h"
 
+#include <Mib/Core/OnScopeExitCatch>
 #include <Mib/Encoding/EJson>
 #include <Mib/Encoding/JsonShortcuts>
 #include <Mib/Cryptography/Hashes/SHA>
+#include <Mib/Cryptography/RandomID>
 #include <Mib/Concurrency/ActorSequencerActor>
 #include <Mib/Concurrency/LogError>
 #include <Mib/Web/HTTP/URL>
@@ -16,8 +18,16 @@ namespace NMib::NConcurrency
 	using namespace NStr;
 	using namespace NEncoding;
 
-	// The files of the database. They are only read and written on the blocking actor, in the order of the sequencer
-	// of CInternal. The lambdas dispatched there read the actor's state only through this, which is immutable.
+	namespace
+	{
+		constexpr NFile::EFileAttrib gc_FilePermissions = NFile::EFileAttrib_UserRead | NFile::EFileAttrib_UserWrite;
+#ifdef DPlatformFamily_Windows
+		constexpr NFile::EFileAttrib gc_DirectoryPermissions = gc_FilePermissions | NFile::EFileAttrib_UserExecute;
+#endif
+	}
+
+	// The actor serializes file access through CInternal. Blocking tasks share this immutable store.
+	// On Windows, fs_UpdatePermissions runs outside that sequence.
 	struct CJsonDirectoryStore
 	{
 		struct CPrimaryListen
@@ -103,7 +113,13 @@ namespace NMib::NConcurrency
 		CEJsonSorted f_ToJson(CPrimaryListen const &_ClientConnection) const;
 		void f_FromJson(CPrimaryListen &o_ClientConnection, CEJsonSorted const &_Json, CStr const &_Name) const;
 
+		CBasicConfig f_LoadBasicConfig() const;
 		void f_DoConversion(uint32 _OldVersion) const;
+#ifdef DPlatformFamily_Windows
+		static bool fs_UsesUnixPermissions();
+		void f_RestrictPermissions() const;
+		void f_UpdatePermissions(CBasicConfig &o_BasicConfig) const;
+#endif
 
 		CStr m_BaseDirectory;
 	};
@@ -207,6 +223,133 @@ namespace NMib::NConcurrency
 		}
 	}
 
+#ifdef DPlatformFamily_Windows
+	bool CJsonDirectoryStore::fs_UsesUnixPermissions()
+	{
+		return (NFile::CFile::fs_GetValidAttributes() & NFile::EFileAttrib_UnixAttributesValid) != 0;
+	}
+
+	// Files containing private keys may never be rewritten.
+	void CJsonDirectoryStore::f_RestrictPermissions() const
+	{
+		using namespace NFile;
+
+		NException::CExceptionPointer pFirstError;
+		auto fRestrict = [&](CStr const &_Path, EFileAttrib _Attributes)
+			{
+				try
+				{
+					EFileAttrib Others = _Attributes & ~(EFileAttrib_AllUnixPermissions | EFileAttrib_Link);
+					EFileAttrib Permissions = (_Attributes & EFileAttrib_Directory) ? gc_DirectoryPermissions : gc_FilePermissions;
+					CFile::fs_SetAttributes(_Path, EFileAttrib_UnixAttributesValid | Others | Permissions);
+				}
+				catch (CExceptionFile const &)
+				{
+					// Temporary files can disappear after listing. A failure on the root need not prevent changes to its files.
+					if (!pFirstError && CFile::fs_CheckFileRights(_Path, EFileRight_Read) != ECheckFileRights_DoesNotExist)
+						pFirstError = NException::fg_CurrentException();
+				}
+			}
+		;
+
+		// The root itself can be a native directory link. Skip entries marked as links inside the tree.
+		fRestrict(m_BaseDirectory, CFile::fs_GetAttributes(m_BaseDirectory));
+
+		// fs_FindFiles can hide errors and leave the listing incomplete.
+		NContainer::TCVector<CFile::CFoundFile> Files;
+		CFile::fs_FindFilesGeneral
+			(
+				m_BaseDirectory / "*"
+				, [&](CStr const &_Path, EFileAttrib _Attributes, bool _bPreRecurse) -> bool
+				{
+					if (!_bPreRecurse && !(_Attributes & EFileAttrib_Link))
+						Files.f_Insert({_Path, _Attributes});
+
+					return true;
+				}
+				, true
+			)
+		;
+
+		for (auto &File : Files)
+			fRestrict(File.m_Path, File.m_Attribs);
+
+		if (pFirstError)
+			std::rethrow_exception(pFirstError);
+	}
+
+	// A conversion version cannot track a setting that can change in either direction between runs.
+	void CJsonDirectoryStore::f_UpdatePermissions(CBasicConfig &o_BasicConfig) const
+	{
+		bool bUnixPermissions = fs_UsesUnixPermissions();
+		if (o_BasicConfig.m_bUnixPermissions == bUnixPermissions)
+			return;
+
+		try
+		{
+			if (bUnixPermissions)
+				f_RestrictPermissions();
+
+			CBasicConfig Updated = o_BasicConfig;
+			Updated.m_bUnixPermissions = bUnixPermissions;
+			f_Write(Updated, "BasicConfig");
+			o_BasicConfig = fg_Move(Updated);
+		}
+		catch (NFile::CExceptionFile const &_Exception)
+		{
+			// Leave the flag unchanged in memory so the update can be retried.
+			DMibLogWithCategory(Mib/Concurrency/Trust, Warning, "Could not apply the Unix permissions setting to the trust database '{}'. {}", m_BaseDirectory, _Exception);
+		}
+	}
+#endif
+
+	// Loading can write to disk during conversion or a Windows permission update.
+	CBasicConfig CJsonDirectoryStore::f_LoadBasicConfig() const
+	{
+		CBasicConfig BasicConfig;
+#ifdef DPlatformFamily_Windows
+		// A directory without BasicConfig.json may already contain files that need private modes.
+		BasicConfig.m_bUnixPermissions = fs_UsesUnixPermissions() && !NFile::CFile::fs_FileExists(m_BaseDirectory, NFile::EFileAttrib_Directory);
+#endif
+		bool bExists = f_Exists("BasicConfig");
+		if (bExists)
+		{
+			BasicConfig.m_Version = 0;
+			f_Read(BasicConfig, "BasicConfig");
+		}
+
+		if (BasicConfig.m_Version > CBasicConfig::mc_ConversionVersion)
+			DMibError("Invalid conversion version 0x{nfh} > 0x{nfh}"_f << BasicConfig.m_Version << CBasicConfig::mc_ConversionVersion);
+		else if (BasicConfig.m_Version < CBasicConfig::mc_ConversionVersion)
+		{
+			f_DoConversion(BasicConfig.m_Version);
+			BasicConfig.m_Version = CBasicConfig::mc_ConversionVersion;
+			f_Write(BasicConfig, "BasicConfig");
+		}
+
+#ifdef DPlatformFamily_Windows
+		if (bExists)
+			f_UpdatePermissions(BasicConfig);
+#endif
+
+		return BasicConfig;
+	}
+
+	// On Windows this can block on file access.
+	void CDistributedActorTrustManagerDatabase_JsonDirectory::fs_UpdatePermissions(CStr const &_BaseDirectory)
+	{
+#ifdef DPlatformFamily_Windows
+		try
+		{
+			CJsonDirectoryStore(_BaseDirectory).f_LoadBasicConfig();
+		}
+		catch (NException::CException const &_Exception)
+		{
+			DMibLogWithCategory(Mib/Concurrency/Trust, Warning, "Could not load or update the trust database '{}'. {}", _BaseDirectory, _Exception);
+		}
+#endif
+	}
+
 	TCFuture<CBasicConfig> CDistributedActorTrustManagerDatabase_JsonDirectory::f_GetBasicConfig()
 	{
 		auto &Internal = *mp_pInternal;
@@ -216,23 +359,7 @@ namespace NMib::NConcurrency
 			(
 				g_Dispatch(BlockingActorCheckout) / [pStore = Internal.m_pStore, pCanDestroy = Internal.m_pCanDestroyTracker]
 				{
-					auto &Store = *pStore;
-					CBasicConfig BasicConfig;
-					if (Store.f_Exists("BasicConfig"))
-					{
-						BasicConfig.m_Version = 0;
-						Store.f_Read(BasicConfig, "BasicConfig");
-					}
-
-					if (BasicConfig.m_Version > CBasicConfig::mc_ConversionVersion)
-						DMibError("Invalid conversion version 0x{nfh} > 0x{nfh}"_f << BasicConfig.m_Version << CBasicConfig::mc_ConversionVersion);
-					else if (BasicConfig.m_Version < CBasicConfig::mc_ConversionVersion)
-					{
-						Store.f_DoConversion(BasicConfig.m_Version);
-						BasicConfig.m_Version = CBasicConfig::mc_ConversionVersion;
-						Store.f_Write(BasicConfig, "BasicConfig");
-					}
-					return BasicConfig;
+					return pStore->f_LoadBasicConfig();
 				}
 			)
 		;
@@ -1385,12 +1512,34 @@ namespace NMib::NConcurrency
 	{
 		CStr Path = f_GetPath(p_Component...);
 
+#ifdef DPlatformFamily_Windows
+		// On macOS and Linux, a private database directory can delay other users' commands and cause misleading errors.
+		if (fs_UsesUnixPermissions() && !NFile::CFile::fs_FileExists(m_BaseDirectory, NFile::EFileAttrib_Directory))
+		{
+			NFile::CFile::fs_CreateDirectory(m_BaseDirectory);
+			// A later write can retry setting the mode if cleanup succeeds.
+			auto DeleteDirectory = g_OnScopeExitCatch / [&]
+				{
+					NFile::CFile::fs_DeleteDirectory(m_BaseDirectory);
+				}
+			;
+			NFile::CFile::fs_SetAttributes(m_BaseDirectory, NFile::EFileAttrib_UnixAttributesValid | gc_DirectoryPermissions);
+			DeleteDirectory.f_Clear();
+		}
+#endif
 		NFile::CFile::fs_CreateDirectory(NFile::CFile::fs_GetPath(Path));
-		// Only allow the user to read and write these files as they contain private keys
-		NFile::EFileAttrib Attributes = NFile::EFileAttrib_UnixAttributesValid | NFile::EFileAttrib_UserRead | NFile::EFileAttrib_UserWrite;
-		CStr TempFile = Path + ".tmp";
-		NFile::CFile::fs_WriteStringToFile(TempFile, f_ToJson(_Object).f_ToString(), true, Attributes);
+
+		// A random name reduces the risk of reusing a file owned by another account.
+		CStr TempFile = NFile::CFile::fs_GetPath(Path) / ("{}.tmp"_f << NCryptography::fg_RandomID());
+		auto Cleanup = g_OnScopeExitCatch / [&]
+			{
+				if (NFile::CFile::fs_FileExists(TempFile))
+					NFile::CFile::fs_DeleteFile(TempFile);
+			}
+		;
+		NFile::CFile::fs_WriteStringToFile(TempFile, f_ToJson(_Object).f_ToString(), true, NFile::EFileAttrib_UnixAttributesValid | gc_FilePermissions);
 		NFile::CFile::fs_AtomicReplaceFile(TempFile, Path);
+		Cleanup.f_Clear();
 	}
 
 	CDistributedActorTrustManager_Address CJsonDirectoryStore::f_DecodeAddress(CEJsonSorted const &_Json, CStr const &_Name) const
@@ -1430,6 +1579,8 @@ namespace NMib::NConcurrency
 		Json["CAPrivateKey"] = _BasicConfig.m_CAPrivateKey.f_ToInsecure();
 		Json["CACertificate"] = _BasicConfig.m_CACertificate;
 		Json["Version"] = _BasicConfig.m_Version;
+		if (_BasicConfig.m_bUnixPermissions)
+			Json["UnixPermissions"] = true;
 		return Json;
 	}
 
@@ -1444,6 +1595,8 @@ namespace NMib::NConcurrency
 			o_BasicConfig.m_Version = pValue->f_Integer();
 		else
 			o_BasicConfig.m_Version = 0;
+		auto *pUnixPermissions = _Json.f_GetMember("UnixPermissions");
+		o_BasicConfig.m_bUnixPermissions = pUnixPermissions && pUnixPermissions->f_Boolean();
 	}
 
 	CEJsonSorted CJsonDirectoryStore::f_ToJson(CDefaultUser const &_DefaultUser) const

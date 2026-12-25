@@ -12,6 +12,8 @@ namespace NMib::NConcurrency
 		CDistributedActorTrustManagerDatabase_JsonDirectory(NStr::CStr const &_BaseDirectory);
 		~CDistributedActorTrustManagerDatabase_JsonDirectory();
 
+		static void fs_UpdatePermissions(NStr::CStr const &_BaseDirectory);
+
 		TCFuture<CBasicConfig> f_GetBasicConfig() override;
 		TCFuture<void> f_SetBasicConfig(CBasicConfig _BasicConfig) override;
 		TCFuture<int32> f_GetNewCertificateSerial() override;

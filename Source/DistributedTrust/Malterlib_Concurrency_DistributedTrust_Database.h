@@ -19,7 +19,7 @@ namespace NMib::NConcurrency::NDistributedActorTrustManagerDatabase
 		template <typename tf_CStream>
 		void f_Consume(tf_CStream &_Stream);
 
-		static constexpr uint32 mc_Version = 0x102;
+		static constexpr uint32 mc_Version = 0x103;
 		static constexpr uint32 mc_ConversionVersion = 0x102;
 
 		NStr::CStr m_HostID;
@@ -27,6 +27,7 @@ namespace NMib::NConcurrency::NDistributedActorTrustManagerDatabase
 		NContainer::CByteVector m_CACertificate;
 
 		uint32 m_Version = mc_ConversionVersion;
+		bool m_bUnixPermissions = false; // Lets the Windows JSON store skip reapplying private modes on open.
 	};
 
 	struct CServerCertificate

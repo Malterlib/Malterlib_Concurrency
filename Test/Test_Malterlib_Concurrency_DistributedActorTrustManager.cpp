@@ -4,6 +4,9 @@
 #define DMibRuntimeTypeRegistry
 
 #include <Mib/Test/Exception>
+#ifdef DPlatformFamily_Windows
+#	include <Mib/Core/PlatformSpecific/WindowsUnixPermissions>
+#endif
 
 #include <Mib/Concurrency/DistributedActorTrustManager>
 #include <Mib/Concurrency/DistributedActorTestHelpers>
@@ -4131,6 +4134,159 @@ namespace NTestTrustManager
 				auto Permissions = DatabaseActor(&ICDistributedActorTrustManagerDatabase::f_EnumPermissions, true).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
 				DMibAssertTrue(Permissions.f_FindEqual(CPermissionIdentifiers{"8MJEEHW9rbRfQKcf8", ""}));
 				DMibExpectFalse(Permissions.f_FindEqual(CPermissionIdentifiers{"8MJEEHW9rbRfQKcf8", ""})->m_Permissions.f_IsEmpty());
+			}
+		};
+
+		DMibTestSuite("Permissions of the files")
+		{
+			using namespace NFile;
+
+			CActorRunLoopTestHelper RunLoopHelper;
+
+			EFileAttrib ValidAttributes = CFile::fs_GetValidAttributes();
+			constexpr EFileAttrib c_Read = EFileAttrib_UserRead | EFileAttrib_GroupRead | EFileAttrib_EveryoneRead;
+			constexpr EFileAttrib c_Search = EFileAttrib_UserExecute | EFileAttrib_GroupExecute | EFileAttrib_EveryoneExecute;
+			constexpr EFileAttrib c_PrivateFile = EFileAttrib_UserRead | EFileAttrib_UserWrite;
+#ifdef DPlatformFamily_Windows
+			constexpr bool c_bStoresFlag = true;
+#else
+			constexpr bool c_bStoresFlag = false;
+#endif
+			auto fGetPermissions = [](CStr const &_Path)
+				{
+					return CFile::fs_GetAttributes(_Path) & EFileAttrib_AllUnixPermissions;
+				}
+			;
+
+			CStr Root = CFile::fs_GetProgramDirectory() / "TestTrustManager/TestDatabasePermissions";
+			if (CFile::fs_FileExists(Root))
+				CFile::fs_DeleteDirectoryRecursive(Root);
+
+			if (!(ValidAttributes & EFileAttrib_UnixAttributesValid))
+				return;
+
+			auto fOpen = [&](CStr const &_Directory, bool _bSave)
+				{
+					auto DatabaseActor = fg_ConstructActor<CDistributedActorTrustManagerDatabase_JsonDirectory>(_Directory);
+					auto BasicConfig = DatabaseActor(&ICDistributedActorTrustManagerDatabase::f_GetBasicConfig).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+					if (_bSave)
+						DatabaseActor(&ICDistributedActorTrustManagerDatabase::f_SetBasicConfig, BasicConfig).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+					fg_Move(DatabaseActor).f_Destroy().f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout);
+
+					return BasicConfig;
+				}
+			;
+
+			auto fHasFlag = [](CStr const &_Directory)
+				{
+					return CFile::fs_ReadStringFromFile(_Directory / "BasicConfig.json").f_Find("\"UnixPermissions\": true") >= 0;
+				}
+			;
+
+			{
+				DMibTestPath("New database");
+				CStr Directory = Root / "New";
+				DMibExpect(fOpen(Directory, true).m_Version, ==, 0x102u);
+#ifdef DPlatformFamily_Windows
+				DMibExpect(fGetPermissions(Directory), ==, c_PrivateFile | EFileAttrib_UserExecute);
+#endif
+				DMibExpect(fGetPermissions(Directory / "BasicConfig.json"), ==, c_PrivateFile);
+				DMibExpect(fHasFlag(Directory), ==, c_bStoresFlag);
+			}
+			{
+				DMibTestPath("Existing files without a configuration");
+				CStr Directory = Root / "WithoutConfig";
+				CStr ClientFile = Directory / "Clients/Client.json";
+				CFile::fs_CreateDirectory(CFile::fs_GetPath(ClientFile));
+				CFile::fs_WriteStringToFile(ClientFile, "{}", false, ValidAttributes | c_Read | EFileAttrib_UserWrite);
+
+				fOpen(Directory, true);
+				DMibExpect(fHasFlag(Directory), ==, false);
+				fOpen(Directory, false);
+				DMibExpect(fHasFlag(Directory), ==, c_bStoresFlag);
+				DMibExpect(fGetPermissions(ClientFile), ==, c_bStoresFlag ? c_PrivateFile : (c_Read | EFileAttrib_UserWrite));
+
+				CFile::fs_WriteStringToFile(Directory / "BasicConfig.json", "Broken");
+				CDistributedActorTrustManagerDatabase_JsonDirectory::fs_UpdatePermissions(Directory);
+				DMibExpect(CFile::fs_ReadStringFromFile(Directory / "BasicConfig.json"), ==, "Broken");
+			}
+			for (umint iCase = 0; iCase < 3; ++iCase)
+			{
+				bool bLink = iCase == 1;
+				bool bWithoutOpening = iCase == 2;
+				DMibTestPath(bLink ? "Existing database, through a link" : bWithoutOpening ? "Existing database, without opening it" : "Existing database");
+				CStr Directory = Root / (bLink ? "OldTarget" : bWithoutOpening ? "OldNotOpened" : "Old");
+				CStr BasicConfigFile = Directory / "BasicConfig.json";
+				CStr ClientFile = Directory / "Clients/Client.json";
+				CFile::fs_CreateDirectory(CFile::fs_GetPath(ClientFile));
+				CFile::fs_SetAttributes(Directory, ValidAttributes | c_Read | c_Search | EFileAttrib_UserWrite);
+				CFile::fs_SetAttributes(CFile::fs_GetPath(ClientFile), ValidAttributes | c_Read | c_Search | EFileAttrib_UserWrite);
+
+				CStr OldConfig = R"---({"HostID": "gib5oMQHBfS6hpSDv", "CAPrivateKey": {"$binary": ""}, "CACertificate": {"$binary": ""}, "Version": )---";
+				CFile::fs_WriteStringToFile
+					(
+						BasicConfigFile
+						, OldConfig + (bWithoutOpening ? "257}" : "258}") // 257 is 0x101, which needs a conversion.
+						, false
+						, ValidAttributes | c_Read | EFileAttrib_UserWrite
+					)
+				;
+				CFile::fs_WriteStringToFile(ClientFile, "{}", false, ValidAttributes | c_Read | EFileAttrib_UserWrite);
+
+				CStr Link = Root / "OldLink";
+				if (bLink)
+					CFile::fs_CreateSymbolicLink(Directory, Link, EFileAttrib_Directory, ESymbolicLinkFlag_None);
+
+				if (bWithoutOpening)
+				{
+					CDistributedActorTrustManagerDatabase_JsonDirectory::fs_UpdatePermissions(Directory);
+					DMibTestPath("Updated");
+					DMibExpect(fHasFlag(Directory), ==, c_bStoresFlag);
+					DMibExpect(CFile::fs_ReadStringFromFile(BasicConfigFile).f_Find("\"Version\": 258") >= 0, ==, c_bStoresFlag);
+					DMibExpect(fGetPermissions(ClientFile), ==, c_bStoresFlag ? c_PrivateFile : (c_Read | EFileAttrib_UserWrite));
+				}
+				auto BasicConfig = fOpen(bLink ? Link : Directory, false);
+				DMibExpect(BasicConfig.m_Version, ==, 0x102u);
+				DMibExpect(BasicConfig.m_HostID, ==, "gib5oMQHBfS6hpSDv");
+				DMibExpect(fHasFlag(Directory), ==, c_bStoresFlag);
+#ifdef DPlatformFamily_Windows
+				DMibExpect(fGetPermissions(Directory), ==, c_PrivateFile | EFileAttrib_UserExecute);
+				DMibExpect(fGetPermissions(CFile::fs_GetPath(ClientFile)), ==, c_PrivateFile | EFileAttrib_UserExecute);
+				DMibExpect(fGetPermissions(BasicConfigFile), ==, c_PrivateFile);
+				DMibExpect(fGetPermissions(ClientFile), ==, c_PrivateFile);
+
+				{
+					DMibTestPath("Keeps a mode that was changed since");
+					CFile::fs_SetAttributes(ClientFile, ValidAttributes | c_Read | EFileAttrib_UserWrite);
+					fOpen(Directory, true);
+					DMibExpect(fHasFlag(Directory), ==, true);
+					DMibExpect(fGetPermissions(ClientFile), ==, c_Read | EFileAttrib_UserWrite);
+				}
+				{
+					DMibTestPath("Without Unix permissions and back");
+					{
+						NMib::NPlatform::g_bUnixPermissions = false;
+						auto Restore = g_OnScopeExit / [&]
+							{
+								NMib::NPlatform::g_bUnixPermissions = true;
+							}
+						;
+						for (bool bSave : {false, true})
+						{
+							DMibTestPath(bSave ? "Save" : "Open");
+							fOpen(Directory, bSave);
+							DMibExpect(fHasFlag(Directory), ==, false);
+						}
+					}
+					fOpen(Directory, true);
+					DMibExpect(fHasFlag(Directory), ==, true);
+					DMibExpect(fGetPermissions(Directory), ==, c_PrivateFile | EFileAttrib_UserExecute);
+					DMibExpect(fGetPermissions(BasicConfigFile), ==, c_PrivateFile);
+					DMibExpect(fGetPermissions(ClientFile), ==, c_PrivateFile);
+				}
+#else
+				DMibExpect(fGetPermissions(Directory), ==, c_Read | c_Search | EFileAttrib_UserWrite);
+#endif
 			}
 		};
 	}

@@ -13,6 +13,7 @@ namespace NMib::NConcurrency::NDistributedActorTrustManagerDatabase
 		_Stream << m_HostID;
 		_Stream << m_CAPrivateKey;
 		_Stream << m_CACertificate;
+		_Stream << m_bUnixPermissions;
 	}
 
 	template <typename tf_CStream>
@@ -27,6 +28,9 @@ namespace NMib::NConcurrency::NDistributedActorTrustManagerDatabase
 		_Stream >> m_HostID;
 		_Stream >> m_CAPrivateKey;
 		_Stream >> m_CACertificate;
+		m_bUnixPermissions = false;
+		if (Version >= 0x103)
+			_Stream >> m_bUnixPermissions;
 	}
 
 	template <typename tf_CStream>

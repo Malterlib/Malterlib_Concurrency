@@ -72,7 +72,11 @@ namespace NMib::NConcurrency
 							CStr CurrentAddress = ClientConnectionData["Address"].f_String();
 
 							if (CurrentAddress == ExpectedAddress.f_Encode())
+							{
+								// Reusing the connection can bypass the trust manager's permission update.
+								CDistributedActorTrustManagerDatabase_JsonDirectory::fs_UpdatePermissions(CommandLineTrustPath);
 								return true;
+							}
 						}
 						catch (NException::CException const &)
 						{

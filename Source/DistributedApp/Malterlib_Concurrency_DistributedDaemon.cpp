@@ -451,8 +451,8 @@ namespace NMib::NConcurrency
 					(
 						"Update the max shutdown time of an installed daemon without stopping it.\n"
 						"Use --daemon-restart afterwards for the daemon to use the new time. A reboot has the same effect.\n"
-						"With Upstart, use --daemon-stop and --daemon-start instead of --daemon-restart.\n"
-						"The time is saved in '{}'.\n"
+						"For a daemon for all users, each logged in user has to use --daemon-restart --mode all-users with the name of the daemon.\n"
+						"The time is saved in '{}', except for a daemon for all users.\n"
 						, NFile::CFile::fs_GetFile(SettingsFile)
 					)
 					, "SectionOptions"_o= _o["Daemon_Mode", "Daemon_Verbose"]

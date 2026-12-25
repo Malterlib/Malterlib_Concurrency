@@ -237,9 +237,20 @@ namespace NMib::NConcurrency
 			DaemonParams.f_SetDaemonName(DaemonName, DaemonName != _DistributedDaemon.m_DaemonName);
 			fg_SetDaemonOptions(DaemonParams, _Params);
 			CDaemon Daemon(DaemonParams);
+
+			// With --no-fail-if-added, adding an installed daemon again leaves its max shutdown time as it is, except on Windows
+			bool bKeepsMaxShutdownTime = false;
+#ifndef DPlatformFamily_Windows
+			if (_Action == EDaemonAction_Add && !_Params["Daemon_FailIfAdded"].f_Boolean())
+			{
+				if (Daemon.f_Exists(bKeepsMaxShutdownTime) == EActionResult_Failure)
+					return EActionResult_Failure;
+			}
+#endif
+
 			aint Result = Daemon.f_ProcessCommand();
 
-			if (_bSaveSettings && Result == 0 && _Params["Daemon_SaveSettings"].f_Boolean())
+			if (_bSaveSettings && Result == 0 && (_Action == EDaemonAction_Update || _Params["Daemon_SaveSettings"].f_Boolean()))
 			{
 				NStr::CStr SettingsFile = fg_DaemonSettingsFile(_Settings);
 				NEncoding::CEJsonSorted DaemonSettings;
@@ -250,6 +261,8 @@ namespace NMib::NConcurrency
 				{
 					DaemonSettings["Name"] = _Params["Daemon_Name"];
 					DaemonSettings["Mode"] = _Params["Daemon_Mode"];
+					if (!bKeepsMaxShutdownTime)
+						DaemonSettings["MaxShutdownTime"] = _Params["Daemon_MaxShutdownTime"];
 
 					NFile::CFile::fs_CreateDirectory(NFile::CFile::fs_GetPath(SettingsFile));
 					NFile::CFile::fs_WriteStringToFile(SettingsFile, DaemonSettings.f_ToString());
@@ -283,6 +296,7 @@ namespace NMib::NConcurrency
 			case EDaemonMode_LocalUser: DaemonSettings["Mode"] = "user"; break;
 			}
 		}
+		fp64 MaxShutdownTime = DaemonSettings.f_GetMemberValue("MaxShutdownTime", _Settings.m_MaxShutdownTime).f_AsFloat(_Settings.m_MaxShutdownTime);
 
 		Section.f_RegisterSectionOptions
 			(
@@ -321,6 +335,20 @@ namespace NMib::NConcurrency
 				)
 			}
 		;
+		auto DaemonMaxShutdownTimeOption = "Daemon_MaxShutdownTime?"_o=
+			{
+				"Names"_o= _o["--max-shutdown-time"]
+				, "Default"_o= MaxShutdownTime
+				, "Description"_o= fg_Format
+				(
+					"Specify the max shutdown time in seconds after which the daemon is killed when stopping daemon.\n"
+					"macOS kills the daemon after 60 seconds even if a longer time is specified.\n"
+					"Windows only applies the time to global daemons, and waits that long for them when the system shuts down.\n"
+					"If you have previously added or updated the daemon the default is automatically read from the '{}' file."
+					, NFile::CFile::fs_GetFile(SettingsFile)
+				)
+			}
+		;
 		auto DaemonWaitOption = "Daemon_Wait?"_o=
 			{
 				"Names"_o= _o["--wait"]
@@ -336,7 +364,8 @@ namespace NMib::NConcurrency
 					, "Description"_o= fg_Format
 					(
 						"Add a daemon for the application.\n"
-						"If the add was successful, the name of the daemon will be saved in '{}' unless you disable it with --no-daemon-save-settings.\n"
+						"If the add was successful, the name, mode and max shutdown time of the daemon will be saved in '{}' unless you disable it with --no-save-settings.\n"
+						"Nothing is saved for a daemon for all users.\n"
 						, NFile::CFile::fs_GetFile(SettingsFile)
 					)
 					, "SectionOptions"_o= _o["Daemon_Mode", "Daemon_Verbose"]
@@ -350,7 +379,8 @@ namespace NMib::NConcurrency
 						{
 							"Names"_o= _o["--save-settings"]
 							, "Default"_o= true
-							, "Description"_o= "Enable or disable the saving of the mode and daemon name to file."
+							, "Description"_o= "Enable or disable the saving of the mode, name and max shutdown time of the daemon to file.\n"
+							"The daemon assumes the default max shutdown time if it is not saved."
 						}
 						, "Daemon_RunAsUser?"_o=
 						{
@@ -364,17 +394,13 @@ namespace NMib::NConcurrency
 							, "Default"_o= _Settings.m_RunAsGroup
 							, "Description"_o= "Specify the group that the daemon should run as when started."
 						}
-						, "Daemon_MaxShutdownTime?"_o=
-						{
-							"Names"_o= _o["--max-shutdown-time"]
-							, "Default"_o= _Settings.m_MaxShutdownTime
-							, "Description"_o= "Specify the max shutdown time after which the daemon is killed when stopping daemon."
-						}
+						, DaemonMaxShutdownTimeOption
 						, "Daemon_FailIfAdded?"_o=
 						{
 							"Names"_o= _o["--fail-if-added"]
 							, "Default"_o= true
-							, "Description"_o= "Fail if daemon is already installed."
+							, "Description"_o= "Fail if daemon is already installed.\n"
+							"With --no-fail-if-added, an installed daemon keeps its max shutdown time, except on Windows. Use --daemon-update to change it."
 						}
 						, "Daemon_Start?"_o=
 						{
@@ -411,6 +437,41 @@ namespace NMib::NConcurrency
 				, [this](NEncoding::CEJsonSorted const &_Params, CDistributedAppCommandLineClient &_CommandLineClient) -> uint32
 				{
 					return fg_RunDaemon(*this, _Params, mp_Settings, false, EDaemonAction_Remove);
+				}
+			)
+		;
+		Section.f_RegisterDirectCommand
+			(
+				{
+					"Names"_o= _o["--daemon-update"]
+					, "Description"_o= fg_Format
+					(
+						"Update the max shutdown time of an installed daemon without stopping it.\n"
+						"Use --daemon-restart afterwards for the daemon to use the new time. A reboot has the same effect.\n"
+						"With Upstart, use --daemon-stop and --daemon-start instead of --daemon-restart.\n"
+						"The time is saved in '{}'.\n"
+						, NFile::CFile::fs_GetFile(SettingsFile)
+					)
+					, "SectionOptions"_o= _o["Daemon_Mode", "Daemon_Verbose"]
+					, "Parameters"_o=
+					{
+						DaemonNameParam
+					}
+					, "Options"_o=
+					{
+						"Daemon_MaxShutdownTime"_o=
+						{
+							"Names"_o= _o["--max-shutdown-time"]
+							, "Type"_o= 0.0
+							, "Description"_o= "The new max shutdown time in seconds.\n"
+							"macOS kills the daemon after 60 seconds even if a longer time is specified.\n"
+							"Windows only applies the time to global daemons, and waits that long for them when the system shuts down. It can't be changed for other daemons."
+						}
+					}
+				}
+				, [this](NEncoding::CEJsonSorted const &_Params, CDistributedAppCommandLineClient &_CommandLineClient) -> uint32
+				{
+					return fg_RunDaemon(*this, _Params, mp_Settings, true, EDaemonAction_Update);
 				}
 			)
 		;
@@ -586,6 +647,7 @@ namespace NMib::NConcurrency
 							, "Type"_o= true
 							, "Description"_o= "Checks daemon status on some platform. [INTERNAL]"
 						}
+						, DaemonMaxShutdownTimeOption
 					}
 				}
 				, [this](NEncoding::CEJsonSorted const &_Params, CDistributedAppCommandLineClient &_CommandLineClient) -> uint32

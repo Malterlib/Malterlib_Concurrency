@@ -84,7 +84,16 @@ namespace NMib::NConcurrency
 		return *this;
 	}
 
-	CAsyncResult &CAsyncResult::operator = (CAsyncResult &&_Other) = default;
+	CAsyncResult &CAsyncResult::operator = (CAsyncResult &&_Other)
+	{
+		DMibFastCheck(this != &_Other);
+
+		mp_Data = fg_Move(_Other.mp_Data);
+#if DMibConfig_Concurrency_DebugActorCallstacks
+		m_Callstacks = fg_Move(_Other.m_Callstacks);
+#endif
+		return *this;
+	}
 
 	NException::CExceptionPointer const &CAsyncResult::f_ExceptionPointer() const
 	{

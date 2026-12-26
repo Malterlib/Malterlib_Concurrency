@@ -428,6 +428,7 @@ namespace NMib::NConcurrency
 		void f_DestroyHost(CHost &_Host, CConnection *_pSaveConnection, NStr::CStr const &_Reason);
 		TCFuture<CDistributedActorListenReference> f_Listen(NStr::CStr _ListenID, CActorDistributionListenSettings _Settings);
 		uint64 f_QueuePacket(NStorage::TCSharedPointerSupportWeak<CHost> const &_pHost, NStream::CBinaryStorage &&_Data);
+		void f_RegisterImplicitSubscriptions(CHost &_Host, NPrivate::CDistributedActorStreamContextState &_State);
 		void f_SendPacketQueue(NStorage::TCSharedPointerSupportWeak<CHost> const &_pHost);
 
 		bool f_NamespaceAllowedForAnonymous(NStr::CStr const &_Namespace) const;
@@ -550,7 +551,7 @@ namespace NMib::NConcurrency
 				, NPrivate::CDistributedActorStreamContext const &_Context
 			)
 		;
-		void fp_RegisterImplicitSubscriptions(CHost &_Host, NPrivate::CDistributedActorStreamContextState &_State, CResultSubscriptionData const *_pSubscriptionData);
+		void fp_RemoveUnclaimedSubscriptions(CHost &_Host, NPrivate::CDistributedActorStreamContextState const &_State, CResultSubscriptionData const &_SubscriptionData);
 		auto fp_ApplyRemoteCall
 			(
 				CConnection *_pConnection

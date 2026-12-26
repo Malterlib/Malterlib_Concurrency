@@ -272,6 +272,9 @@ namespace NMib::NConcurrency
 		OutstandingCall.m_Promise = fg_Move(Promise.m_Promise);
 		OutstandingCall.m_pState = _Context.m_pState;
 
+		// The remote host can destroy a subscription it received in the call before it replies
+		Internal.f_RegisterImplicitSubscriptions(*pHost, State);
+
 		co_return co_await fg_Move(Promise.m_Future);
 	}
 
@@ -300,7 +303,7 @@ namespace NMib::NConcurrency
 
 		NStream::CBinaryStorage Data = _Stream.f_ConsumeStorage(nBytes);
 
-		fp_RegisterImplicitSubscriptions(Host, *pCall->m_pState, &RemoteCallResult.m_SubscriptionData);
+		fp_RemoveUnclaimedSubscriptions(Host, *pCall->m_pState, RemoteCallResult.m_SubscriptionData);
 		pCall->m_Promise.f_SetResult(fg_Move(Data));
 
 		Host.m_OutstandingCalls.f_Remove(pCall);
@@ -391,7 +394,7 @@ namespace NMib::NConcurrency
 		if (!bIsException)
 		{
 			fp_RegisterLocalSubscriptions(State);
-			fp_RegisterImplicitSubscriptions(Host, *_Context.m_pState, nullptr);
+			f_RegisterImplicitSubscriptions(Host, *_Context.m_pState);
 		}
 
 		f_QueuePacket(_pHost, fg_Move(SendPacket));
@@ -683,26 +686,34 @@ namespace NMib::NConcurrency
 		return true;
 	}
 
-	void CActorDistributionManagerInternal::fp_RegisterImplicitSubscriptions
-		(
-			CHost &_Host
-			, NPrivate::CDistributedActorStreamContextState &_State
-			, CResultSubscriptionData const *_pSubscriptionData
-		)
+	void CActorDistributionManagerInternal::f_RegisterImplicitSubscriptions(CHost &_Host, NPrivate::CDistributedActorStreamContextState &_State)
 	{
-		NContainer::TCVector<NStr::CStr> Claimed;
-		if (_pSubscriptionData)
-		{
-			Claimed = _pSubscriptionData->m_ClaimedSubscriptionIDs;
-			Claimed.f_Sort();
-		}
 		for (auto &Subscription : _State.m_Subscriptions)
 		{
-			if (_pSubscriptionData && _Host.m_ActorProtocolVersion.f_Load(NAtomic::gc_MemoryOrder_Relaxed) >= 0x104 && Claimed.f_BinarySearch(Subscription.m_SubscriptionID) < 0)
-				continue;
 			auto &PublishedSubscription = _Host.m_ImplicitlyPublishedSubscriptions[Subscription.m_SubscriptionID];
 			PublishedSubscription.m_Subscription = fg_Move(Subscription.m_Subscription);
 			PublishedSubscription.m_ReferencedActors = fg_Move(Subscription.m_ActorReferences);
+		}
+	}
+
+	// Removes the subscriptions sent in a call that the remote host didn't keep. Older hosts don't report which ones they keep.
+	void CActorDistributionManagerInternal::fp_RemoveUnclaimedSubscriptions
+		(
+			CHost &_Host
+			, NPrivate::CDistributedActorStreamContextState const &_State
+			, CResultSubscriptionData const &_SubscriptionData
+		)
+	{
+		if (_Host.m_ActorProtocolVersion.f_Load(NAtomic::gc_MemoryOrder_Relaxed) < 0x104)
+			return;
+
+		NContainer::TCVector<NStr::CStr> Claimed = _SubscriptionData.m_ClaimedSubscriptionIDs;
+		Claimed.f_Sort();
+
+		for (auto &Subscription : _State.m_Subscriptions)
+		{
+			if (Claimed.f_BinarySearch(Subscription.m_SubscriptionID) < 0)
+				_Host.m_ImplicitlyPublishedSubscriptions.f_Remove(Subscription.m_SubscriptionID);
 		}
 	}
 
@@ -842,6 +853,7 @@ namespace NMib::NConcurrency
 
 		CDistributedActorCommand_DestroySubscription DestroySubscription;
 		_Stream >> DestroySubscription;
+
 		uint32 ActorProtocolVersion = Host.m_ActorProtocolVersion.f_Load(NAtomic::gc_MemoryOrder_Relaxed);
 		if (ActorProtocolVersion >= EDistributedActorProtocolVersion_SubscriptionDestroyedSupported)
 		{

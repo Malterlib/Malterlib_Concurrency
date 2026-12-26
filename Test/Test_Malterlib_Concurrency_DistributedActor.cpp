@@ -365,6 +365,8 @@ struct CDistributedActor : public CDistributedActorNonPublished
 
 	TCActorSubscriptionWithID<> f_RegisterCallbacks(TCActorFunctorWithID<TCFuture<CStr> (CStr _Test)> &&_fCallback);
 
+	TCFuture<TCActorSubscriptionWithID<>> f_DestroyCallbackBeforeReply(TCActorFunctorWithID<TCFuture<CStr> (CStr _Test)> _fCallback);
+
 	CActorSubscription f_RegisterManualCallback(uint32 _iCallback, TCActor<CActor> const &_Actor, TCFunction<TCFuture<CStr> (CStr &&_Test)> &&_fCallback);
 
 	auto f_RegisterDual(TCActor<CActor> const &_Actor, TCFunctionMovable<TCFuture<CStr> (CStr &&_Test)> &&_fCallback0, TCFunctionMovable<TCFuture<CStr> (CStr &&_Test)> &&_fCallback1)
@@ -495,6 +497,7 @@ CDistributedActor::CDistributedActor()
 	DMibPublishActorFunction(CDistributedActor::f_GetActorFunctorSubscriptionCalled);
 	DMibPublishActorFunction(CDistributedActor::f_ClearSubscription);
 	DMibPublishActorFunction(CDistributedActor::f_RegisterCallback);
+	DMibPublishActorFunction(CDistributedActor::f_DestroyCallbackBeforeReply);
 	DMibPublishActorFunction(CDistributedActor::f_RegisterCallbacks);
 	DMibPublishActorFunction(CDistributedActor::f_RegisterManualCallback);
 	DMibPublishActorFunction(CDistributedActor::f_RegisterDual);
@@ -826,6 +829,16 @@ TCActorSubscriptionWithID<> CDistributedActor::f_RegisterCallback(TCActorFunctor
 			co_await fg_Move(m_fCallback).f_Destroy();
 
 			co_return {};
+		}
+	;
+}
+
+TCFuture<TCActorSubscriptionWithID<>> CDistributedActor::f_DestroyCallbackBeforeReply(TCActorFunctorWithID<TCFuture<CStr> (CStr _Test)> _fCallback)
+{
+	co_await fg_Move(_fCallback).f_Destroy();
+
+	co_return g_ActorSubscription / []
+		{
 		}
 	;
 }
@@ -2422,6 +2435,32 @@ void CDistributedActor_Tests::fp_RunTests(TCFunction<TCSharedPointer<CRunTestsSt
 		DMibExpectTrue(pSubscriptionCalled->f_Load());
 
 		Interface.f_Clear();
+	}
+	{
+		DMibTestPath("Callback destroyed before the reply");
+		TCDistributedActor<CDistributedActor> Actor = pState->f_CreateActor();
+		auto TestActor = fg_ConcurrentActor();
+
+		TCPromiseFuturePair<void> SubscriptionDestroyed;
+
+		auto Subscription = Actor.f_CallActor(&CDistributedActor::f_DestroyCallbackBeforeReply)
+			(
+				g_ActorFunctor(TestActor)
+				(
+					g_ActorSubscription(TestActor) / [Promise = fg_Move(SubscriptionDestroyed.m_Promise)]
+					{
+						Promise.f_SetResult();
+					}
+				)
+				/ [](CStr _Message) -> TCFuture<CStr>
+				{
+					co_return _Message;
+				}
+			)
+			.f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout)
+		;
+
+		DMibExpectNoException(fg_Move(SubscriptionDestroyed.m_Future).f_CallSync(RunLoopHelper.m_pRunLoop, gs_Timeout));
 	}
 	{
 		DMibTestPath("Callbacks");

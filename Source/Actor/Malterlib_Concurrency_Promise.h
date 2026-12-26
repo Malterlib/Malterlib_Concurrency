@@ -142,7 +142,7 @@ namespace NMib::NConcurrency
 
 	/// fg_OnResume accepts callables returning either CExceptionPointer or TCAsyncResult<T>
 	template <typename tf_FOnResume>
-	auto fg_OnResume(DMibReturnsPart() tf_FOnResume &&_fOnResume);
+	auto fg_OnResume(DMibResultHoldsCopyOfArgument tf_FOnResume &&_fOnResume);
 
 	struct CFutureCoroutineContext
 	{
@@ -336,7 +336,7 @@ namespace NMib::NConcurrency
 		friend struct CFutureCoroutineContext;
 
 		template <typename tf_FOnResume>
-		friend auto fg_OnResume(DMibReturnsPart() tf_FOnResume &&_fOnResume);
+		friend auto fg_OnResume(DMibResultHoldsCopyOfArgument tf_FOnResume &&_fOnResume);
 
 		CFutureCoroutineContextOnResumeScopeAwaiter(DMibKeepsArgument NFunction::TCFunctionMovable<NStorage::TCUniquePointer<ICOnResumeResult> ()> &&_fOnResume);
 

@@ -795,6 +795,8 @@ namespace NMib::NConcurrency
 			for (auto &ActorID : pSubscription->m_Interfaces)
 				Host.m_ImplicitlyPublishedInterfaces.f_Remove(ActorID);
 
+			Host.m_RemoteSubscriptionReferences.f_Remove(pSubscription);
+
 			CDistributedActorCommand_DestroySubscription Result;
 			Result.m_SubscriptionID = _SubscriptionID;
 

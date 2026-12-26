@@ -24,7 +24,7 @@ namespace NMib::NConcurrency
 
 		struct CSensorReporter
 		{
-			auto f_GetID() const -> TCWeakDistributedActor<CActor> const &;
+			DMibReturnsPart() auto f_GetID() const -> TCWeakDistributedActor<CActor> const &;
 
 			CSensor *m_pSensor = nullptr;
 			CRemoteSensorReporterInterface *m_pInterface = nullptr;
@@ -39,7 +39,7 @@ namespace NMib::NConcurrency
 			CSensor(CSensor &&_Other) = default;
 			CSensor(CDistributedAppSensorReporter::CSensorInfo &&_Info);
 
-			CDistributedAppSensorReporter::CSensorInfoKey const &f_GetKey() const;
+			DMibReturnsPart() CDistributedAppSensorReporter::CSensorInfoKey const &f_GetKey() const;
 
 			CDistributedAppSensorReporter::CSensorInfo m_Info;
 			uint64 m_LastSeenUniqueSequence = 0;

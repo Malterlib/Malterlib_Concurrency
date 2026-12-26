@@ -330,11 +330,11 @@ namespace NMib::NConcurrency
 		TCDistributedActor<CActor> f_GetActor(uint32 _TypeHash, CDistributedActorProtocolVersions const &_SupportedVersions) const;
 		template <typename tf_CType>
 		TCDistributedActor<tf_CType> f_GetActor() const;
-		inline NStr::CStr const &f_GetUniqueHostID() const;
-		inline NStr::CStr const &f_GetRealHostID() const;
-		inline CHostInfo const &f_GetHostInfo() const;
-		inline CDistributedActorProtocolVersions const &f_GetProtocolVersions() const;
-		NContainer::TCVector<uint32> const &f_GetTypeHashes() const;
+		DMibReturnsPart() inline NStr::CStr const &f_GetUniqueHostID() const;
+		DMibReturnsPart() inline NStr::CStr const &f_GetRealHostID() const;
+		DMibReturnsPart() inline CHostInfo const &f_GetHostInfo() const;
+		DMibReturnsPart() inline CDistributedActorProtocolVersions const &f_GetProtocolVersions() const;
+		DMibReturnsPart() NContainer::TCVector<uint32> const &f_GetTypeHashes() const;
 		inline bool f_IsEmpty() const;
 		CDistributedActorIdentifier f_GetIdentifier() const;
 
@@ -509,15 +509,15 @@ namespace NMib::NConcurrency
 		;
 
 		DMibReturnsPart() NStr::CStr const &f_GetRealHostID() const;
-		NStr::CStr const &f_GetUniqueHostID() const;
-		CHostInfo const &f_GetHostInfo() const;
-		NStr::CStr const &f_LastExecutionID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetUniqueHostID() const;
+		DMibReturnsPart() CHostInfo const &f_GetHostInfo() const;
+		DMibReturnsPart() NStr::CStr const &f_LastExecutionID() const;
 		TCActor<CActorDistributionManager> f_GetDistributionManager() const;
 		TCDistributedActor<ICDistributedActorAuthenticationHandler> f_GetAuthenticationHandler() const;
 		TCFuture<CActorSubscription> f_OnDisconnect(TCActorFunctorWeak<TCFuture<void> ()> _fOnDisconnect) const;
 		uint32 f_GetProtocolVersion() const;
-		NStr::CStr const &f_GetClaimedUserID() const;
-		NStr::CStr const &f_GetClaimedUserName() const;
+		DMibReturnsPart() NStr::CStr const &f_GetClaimedUserID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetClaimedUserName() const;
 		NStorage::TCSharedPointerSupportWeak<NPrivate::ICHost> f_GetHost() const;
 		uint8 f_GetCallPriority() const;
 

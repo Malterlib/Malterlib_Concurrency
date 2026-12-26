@@ -49,8 +49,8 @@ namespace NMib::NConcurrency
 			template <typename ...tfp_CInterface>
 			static CDistributedActorInterfaceInfo fs_GenerateInfo(CDistributedActorProtocolVersions const &_Versions);
 
-			inline_always NContainer::TCVector<uint32> const &f_GetInterfaceHashes() const;
-			inline_always CDistributedActorProtocolVersions const &f_GetProtocolVersions() const;
+			DMibReturnsPart() inline_always NContainer::TCVector<uint32> const &f_GetInterfaceHashes() const;
+			DMibReturnsPart() inline_always CDistributedActorProtocolVersions const &f_GetProtocolVersions() const;
 
 		private:
 			CDistributedActorInterfaceInfo();

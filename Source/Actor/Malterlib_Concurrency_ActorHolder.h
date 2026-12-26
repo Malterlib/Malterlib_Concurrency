@@ -95,7 +95,7 @@ namespace NMib::NConcurrency
 		inline_always EPriority f_GetPriority() const;
 
 		NStorage::TCSharedPointer<ICDistributedActorData> &f_GetDistributedActorData();
-		NStorage::TCSharedPointer<ICDistributedActorData> const &f_GetDistributedActorData() const;
+		DMibReturnsPart() NStorage::TCSharedPointer<ICDistributedActorData> const &f_GetDistributedActorData() const;
 		CDistributedActorHostInfo f_GetHostInfo();
 
 		static bool fs_ScheduleActorHolderDestroy(CActorHolder *_pActorHolder, bool &o_bImmediateDelete);

@@ -386,7 +386,7 @@ namespace NMib::NConcurrency
 		template <typename tf_CActor>
 		DMibSuppressUndefinedSanitizer TCActor &operator = (TCActor<tf_CActor> &&_Other);
 		DMibReturnsReachable() CActorInternal *operator -> () const;
-		CActorInternal *f_Get() const;
+		DMibReturnsReachable() CActorInternal *f_Get() const;
 		void f_Clear();
 		bool f_IsEmpty() const;
 		TCWeakActor<t_CActor> f_Weak() const;
@@ -506,7 +506,7 @@ namespace NMib::NConcurrency
 		template <typename tf_CStr>
 		void f_Format(tf_CStr &o_Str) const;
 
-		DMibSuppressUndefinedSanitizer inline_always TCActorInternal<CActor> *f_GetRealActor() const;
+		DMibReturnsReachable() DMibSuppressUndefinedSanitizer inline_always TCActorInternal<CActor> *f_GetRealActor() const;
 
 		static constexpr bool mc_bIsWeak = false;
 		static constexpr bool mc_bIsAlwaysAlive = TCIsActorAlwaysAlive<t_CActor>::mc_bImpl;

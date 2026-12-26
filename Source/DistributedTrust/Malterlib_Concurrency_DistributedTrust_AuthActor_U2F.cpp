@@ -94,7 +94,7 @@ namespace NMib::NConcurrency::NPrivate
 
 		t_CPointer operator -> () const;
 		operator bool () const;
-		operator t_CPointer () const;
+		DMibReturnsReachable() operator t_CPointer () const;
 
 		DMibReleasesOwned t_CPointer f_StealPointer();
 

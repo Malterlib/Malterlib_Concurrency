@@ -24,7 +24,7 @@ namespace NMib::NConcurrency
 
 		struct CLogReporter
 		{
-			TCWeakDistributedActor<CActor> const &f_GetID() const;
+			DMibReturnsPart() TCWeakDistributedActor<CActor> const &f_GetID() const;
 
 			CLog *m_pLog = nullptr;
 			CRemoteLogReporterInterface *m_pInterface = nullptr;
@@ -39,7 +39,7 @@ namespace NMib::NConcurrency
 			CLog(CLog &&_Other) = default;
 			CLog(CDistributedAppLogReporter::CLogInfo &&_Info);
 
-			CDistributedAppLogReporter::CLogInfoKey const &f_GetKey() const;
+			DMibReturnsPart() CDistributedAppLogReporter::CLogInfoKey const &f_GetKey() const;
 
 			CDistributedAppLogReporter::CLogInfo m_Info;
 			uint64 m_LastSeenUniqueSequence = 0;

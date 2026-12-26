@@ -164,7 +164,7 @@ namespace NMib::NConcurrency
 			-> TCUnsafeFuture<NContainer::TCMap<NStr::CStr, bool>>
 		;
 
-		NContainer::TCMap<CPermissionIdentifiers, NContainer::TCMap<NStr::CStr, CPermissionRequirements>> const &f_GetPermissions() const;
+		DMibReturnsPart() NContainer::TCMap<CPermissionIdentifiers, NContainer::TCMap<NStr::CStr, CPermissionRequirements>> const &f_GetPermissions() const;
 
 		void f_Clear();
 
@@ -264,7 +264,7 @@ namespace NMib::NConcurrency
 
 		struct CAddressConnectionState
 		{
-			inline CDistributedActorTrustManager_Address const &f_GetAddress() const;
+			DMibReturnsPart() inline CDistributedActorTrustManager_Address const &f_GetAddress() const;
 
 			NContainer::TCVector<CConcurrentConnectionState> m_States;
 			CHostInfo m_HostInfo;
@@ -272,7 +272,7 @@ namespace NMib::NConcurrency
 
 		struct CHostConnectionState
 		{
-			inline NStr::CStr const &f_GetHostID() const;
+			DMibReturnsPart() inline NStr::CStr const &f_GetHostID() const;
 
 			NContainer::TCMap<CDistributedActorTrustManager_Address, CAddressConnectionState> m_Addresses;
 		};

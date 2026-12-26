@@ -67,7 +67,7 @@ namespace NMib::NConcurrency::NSensorStoreLocalDatabase
 
 		NEncoding::CEJsonSorted f_ToJson() const;
 
-		CSensorKey const &f_SensorKey() const &;
+		DMibReturnsPart() CSensorKey const &f_SensorKey() const &;
 
 		auto operator <=> (CSensorKey const &_Right) const noexcept = default;
 

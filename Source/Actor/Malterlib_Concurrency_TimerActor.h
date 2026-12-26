@@ -62,7 +62,7 @@ namespace NMib::NConcurrency
 		TCFuture<void> fp_Destroy();
 		void fp_PrepareShutdown();
 		TCFuture<void> fp_ProcessTimers();
-		CTimerActorHolder &fp_GetHolder() const;
+		DMibReturnsReachable() CTimerActorHolder &fp_GetHolder() const;
 
 		NStorage::TCUniquePointer<CInternal> mp_pInternal;
 	};

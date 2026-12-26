@@ -24,7 +24,7 @@ namespace NMib::NConcurrency
 	{
 		struct CMethodHandlers
 		{
-			CStr const &f_GetMethodName() const;
+			DMibReturnsPart() CStr const &f_GetMethodName() const;
 
 			TCActorFunctor<TCFuture<CEJsonSorted> (NContainer::TCVector<NEncoding::CEJsonSorted> _Params)> m_fHandlerFunction;
 		};

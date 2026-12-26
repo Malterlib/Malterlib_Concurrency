@@ -200,7 +200,7 @@ namespace NMib::NConcurrency
 
 		TCFuture<void> f_Destroy();
 
-		mark_nodebug TCActor<t_CActor> const &operator * () const;
+		DMibReturnsPart() mark_nodebug TCActor<t_CActor> const &operator * () const;
 		mark_nodebug TCActor<t_CActor> const *operator -> () const;
 		CDispatchHelperWithActor f_Dispatch() const;
 

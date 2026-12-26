@@ -327,7 +327,7 @@ namespace NMib::NConcurrency::NActorDistributionManagerInternal
 
 	struct CLocalNamespace
 	{
-		NStr::CStr const &f_GetNamespace() const;
+		DMibReturnsPart() NStr::CStr const &f_GetNamespace() const;
 
 		NContainer::TCMap<NStr::CStr, CPublishedActor> m_Actors;
 	};
@@ -351,7 +351,7 @@ namespace NMib::NConcurrency::NActorDistributionManagerInternal
 
 	struct CListen
 	{
-		NStr::CStr const &f_GetID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetID() const;
 
 		TCActor<NWeb::CWebSocketServerActor> m_WebsocketServer;
 		CActorSubscription m_ListenCallbackSubscription;
@@ -368,7 +368,7 @@ namespace NMib::NConcurrency::NActorDistributionManagerInternal
 
 	struct CWebsocketHandler
 	{
-		NStr::CStr const &f_GetWebPath() const;
+		DMibReturnsPart() NStr::CStr const &f_GetWebPath() const;
 
 		TCWeakActor<> m_Actor;
 		NFunction::TCFunctionMutable<TCFuture<void> (NStorage::TCSharedPointer<NWeb::CWebSocketNewServerConnection> const &_pNewServerConnection, NStr::CStr const &_RealHostID)>

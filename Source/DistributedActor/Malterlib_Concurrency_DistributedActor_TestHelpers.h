@@ -26,12 +26,12 @@ namespace NMib::NConcurrency
 		NStr::CStr f_Subscribe(NStr::CStr const &_Namespace, umint _nExpected = 1);
 		void f_SubscribeExpectFailure(NStr::CStr const &_Namespace);
 		void f_Unsubscribe(NStr::CStr const &_Subscription);
-		NStr::CStr const &f_GetHostID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetHostID() const;
 
 		template <typename tf_CActor>
 		TCDistributedActor<tf_CActor> f_GetRemoteActor(NStr::CStr const &_Subscription);
 
-		TCActor<CActorDistributionManager> const &f_GetManager() const;
+		DMibReturnsPart() TCActor<CActorDistributionManager> const &f_GetManager() const;
 
 		void f_SetSecurity(CDistributedActorSecurity const &_Security);
 
@@ -86,11 +86,11 @@ namespace NMib::NConcurrency
 		void f_Republish(NStr::CStr const &_Publication, NStr::CStr const &_HostID, fp32 _Timeout);
 		NStr::CStr f_GetListenSocketPath() const;
 
-		NStr::CStr const &f_GetServerHostID() const;
-		NStr::CStr const &f_GetClientHostID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetServerHostID() const;
+		DMibReturnsPart() NStr::CStr const &f_GetClientHostID() const;
 
-		CActorDistributionCryptographySettings const &f_GetClientCryptograhySettings() const;
-		CActorDistributionCryptographySettings const &f_GetServerCryptograhySettings() const;
+		DMibReturnsPart() CActorDistributionCryptographySettings const &f_GetClientCryptograhySettings() const;
+		DMibReturnsPart() CActorDistributionCryptographySettings const &f_GetServerCryptograhySettings() const;
 
 #if DMibConfig_Tests_Enable
 		void f_BreakClientConnection(fp64 _Timeout, NNetwork::ESocketDebugFlag _Flags);

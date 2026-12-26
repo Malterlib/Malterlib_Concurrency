@@ -50,7 +50,7 @@ namespace NMib::NConcurrency
 			requires (NPrivate::cIsActorFunctorCallableWith<t_CFunction, tfp_CParams...>)
 		;
 
-		TCActor<CActor> const &f_GetActor() const;
+		DMibReturnsPart() TCActor<CActor> const &f_GetActor() const;
 		CFunction const &f_GetFunctor() const;
 		CActorSubscription const &f_GetSubscription() const;
 

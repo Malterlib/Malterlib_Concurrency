@@ -26,7 +26,7 @@ namespace NMib::NConcurrency
 		CAsyncResult &operator = (CAsyncResult const &_Other);
 		CAsyncResult &operator = (CAsyncResult &&_Other);
 
-		NException::CExceptionPointer const &f_ExceptionPointer() const;
+		DMibReturnsPart() NException::CExceptionPointer const &f_ExceptionPointer() const;
 
 		DMibReturnsThreadLocal static NException::CExceptionPointer const &fs_ResultWasNotSetException();
 		DMibReturnsThreadLocal static NException::CExceptionPointer const &fs_ActorCalledDeletedException();

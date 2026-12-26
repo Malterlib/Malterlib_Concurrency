@@ -37,7 +37,7 @@ namespace NMib::NConcurrency
 
 		struct CConnectionState
 		{
-			inline CDistributedActorTrustManager_Address const &f_GetAddress() const;
+			DMibReturnsPart() inline CDistributedActorTrustManager_Address const &f_GetAddress() const;
 
 			CClientConnection m_ClientConnection;
 			NContainer::TCVector<CDistributedActorConnectionReference> m_ConnectionReferences;
@@ -57,7 +57,7 @@ namespace NMib::NConcurrency
 
 		struct CHostState
 		{
-			inline NStr::CStr const &f_GetHostID() const;
+			DMibReturnsPart() inline NStr::CStr const &f_GetHostID() const;
 
 			DMibListLinkDS_List(CConnectionState, m_Link) m_ClientConnections;
 			NStr::CStr m_FriendlyName;
@@ -84,7 +84,7 @@ namespace NMib::NConcurrency
 
 		struct CTypedHost
 		{
-			NStr::CStr const &f_GetHostID() const;
+			DMibReturnsPart() NStr::CStr const &f_GetHostID() const;
 
 			NIntrusive::TCAVLTree<&CTypedActor::m_LinkHost, CTypedActor::CCompareIdentifier> m_Actors;
 		};
@@ -103,7 +103,7 @@ namespace NMib::NConcurrency
 
 		struct CNamespaceState
 		{
-			inline NStr::CStr const &f_GetNamespaceName() const;
+			DMibReturnsPart() inline NStr::CStr const &f_GetNamespaceName() const;
 
 			CNamespace m_Namespace;
 			CActorSubscription m_Subscription;
@@ -117,7 +117,7 @@ namespace NMib::NConcurrency
 
 		struct CPermissionState
 		{
-			inline CPermissionIdentifiers const &f_GetIdentity() const;
+			DMibReturnsPart() inline CPermissionIdentifiers const &f_GetIdentity() const;
 
 			NDistributedActorTrustManagerDatabase::CPermissions m_Permissions;
 			bool m_bExistsInDatabase = false;

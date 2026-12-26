@@ -153,7 +153,7 @@ namespace NMib::NConcurrency
 
 		using CPointerType = TCConditional<mc_bIsAlwaysAlive, CActorInternal *, TCActorHolderWeakPointer<CActorInternal>>;
 
-		CActorInternal *fp_Get() const;
+		DMibReturnsReachable() CActorInternal *fp_Get() const;
 
 		union
 		{

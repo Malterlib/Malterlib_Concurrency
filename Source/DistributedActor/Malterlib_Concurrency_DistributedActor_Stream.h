@@ -127,7 +127,7 @@ namespace NMib::NConcurrency
 
 		NContainer::TCVector<uint32> const &f_GetHierarchy() const;
 		NContainer::TCVector<uint32> &f_GetHierarchy();
-		CDistributedActorProtocolVersions const &f_GetProtocolVersions() const;
+		DMibReturnsPart() CDistributedActorProtocolVersions const &f_GetProtocolVersions() const;
 		CDistributedActorProtocolVersions &f_GetProtocolVersions();
 
 	protected:

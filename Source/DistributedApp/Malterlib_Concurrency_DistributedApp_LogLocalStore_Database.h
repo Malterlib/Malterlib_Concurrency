@@ -66,7 +66,7 @@ namespace NMib::NConcurrency::NLogStoreLocalDatabase
 
 		auto operator <=> (CLogKey const &_Right) const noexcept = default;
 
-		CLogKey const &f_LogKey() const &;
+		DMibReturnsPart() CLogKey const &f_LogKey() const &;
 
 		CDistributedAppLogReporter::CLogInfoKey f_LogInfoKey() const &;
 		CDistributedAppLogReporter::CLogInfoKey f_LogInfoKey() &&;

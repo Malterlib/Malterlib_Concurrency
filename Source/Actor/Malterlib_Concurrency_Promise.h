@@ -386,7 +386,7 @@ namespace NMib::NConcurrency::NPrivate
 		template <typename tf_CCoroutineContext>
 		TCCoroutineHandle<tf_CCoroutineContext> f_Coroutine();
 
-		NPrivate::TCPromiseData<t_CReturnType> &f_PromiseData() const;
+		DMibReturnsPart() NPrivate::TCPromiseData<t_CReturnType> &f_PromiseData() const;
 
 	private:
 		NStorage::TCSharedPointer<NPrivate::TCPromiseData<t_CReturnType>> mp_pPromiseData;

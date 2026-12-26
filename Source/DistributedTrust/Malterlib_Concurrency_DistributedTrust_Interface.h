@@ -48,7 +48,7 @@ namespace NMib::NConcurrency
 
 		struct CNamespacePermissions
 		{
-			inline NStr::CStr const &f_GetName() const;
+			DMibReturnsPart() inline NStr::CStr const &f_GetName() const;
 			inline auto operator <=> (CNamespacePermissions const &_Right) const noexcept = default;
 
 			template <typename tf_CString>
@@ -208,7 +208,7 @@ namespace NMib::NConcurrency
 			template <typename tf_CString>
 			void f_Format(tf_CString &o_String) const;
 
-			CPermissionIdentifiers const &f_GetIdentifiers() const;
+			DMibReturnsPart() CPermissionIdentifiers const &f_GetIdentifiers() const;
 
 			NStr::CStr f_GetDesc() const;
 			NStr::CStr f_GetDescColored(NCommandLine::EAnsiEncodingFlag _AnsiFlags) const;

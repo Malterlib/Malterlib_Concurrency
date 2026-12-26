@@ -16,7 +16,7 @@ namespace NMib::NConcurrency
 		CActorSubscription &f_GetSubscription();
 		TCFuture<void> f_Destroy();
 
-		TCActor<t_CInterface> const &f_GetActor() const;
+		DMibReturnsPart() TCActor<t_CInterface> const &f_GetActor() const;
 		TCActor<t_CInterface> &f_GetActor();
 
 		void f_Clear();

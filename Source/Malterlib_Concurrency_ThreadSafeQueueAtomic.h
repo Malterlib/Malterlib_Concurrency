@@ -21,7 +21,14 @@ namespace NMib::NContainer
 	{
 	private:
 		template <typename tf_CObjectType, typename tf_CAllocator, typename ...tfp_CParams>
-		friend tf_CObjectType *NMib::fg_ConstructObject(tf_CAllocator &&_Allocator, tfp_CParams && ...p_Params);
+		friend tf_CObjectType *NMib::fg_ConstructObject(tf_CAllocator &&_Allocator, tfp_CParams && ...p_Params)
+			requires (!NMib::NPrivate::cConstructsInHeldStorage<tf_CAllocator>)
+		;
+
+		template <typename tf_CObjectType, typename tf_CAllocator, typename ...tfp_CParams>
+		friend tf_CObjectType *NMib::fg_ConstructObject(tf_CAllocator &&_Allocator, tfp_CParams && ...p_Params)
+			requires (NMib::NPrivate::cConstructsInHeldStorage<tf_CAllocator>)
+		;
 
 		template <typename t_CType0, typename t_CAllocator0, int t_DefaultSize0>
 		friend struct TCThreadSafeQueueAtomic;

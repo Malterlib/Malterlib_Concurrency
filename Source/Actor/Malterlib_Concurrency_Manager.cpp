@@ -1161,6 +1161,9 @@ namespace NMib::NConcurrency
 		ThreadLocal.m_pThisQueue = &_Queue;
 #if DMibPPtrBits > 32
 		auto Checkout = fg_GetSys()->f_MemoryManager_Checkout();
+#	if DMibConfig_Concurrency_EagerArenaGC
+		Checkout.f_GarbageCollectLocalArenaIfPending();
+#	endif
 #endif
 		while (_pThread->f_GetState() != NThread::EThreadState_EventWantQuit)
 		{
@@ -1169,12 +1172,6 @@ namespace NMib::NConcurrency
 #endif
 			fp_CheckTimers(_Queue);
 
-#if DMibConfig_Concurrency_EagerArenaGC && DMibPPtrBits > 32
-			// Collect the backlog that accumulated while this thread slept before it starts
-			// allocating for new work
-			Checkout.f_GarbageCollectLocalArenaIfPending();
-			ThreadLocal.m_nRunsSinceGarbageCollect = 0;
-#endif
 #ifdef DDoWorkPolling
 			NTime::CCyclesStopwatch Stopwatch;
 			Stopwatch.f_Start();
@@ -1223,7 +1220,14 @@ namespace NMib::NConcurrency
 
 								// Pool jobs and actor messages share the same checkpoint tally.
 								if ((++ThreadLocal.m_nProcessedEntries & 63) == 0)
+								{
+#if DMibConfig_Concurrency_EagerArenaGC == 3 && DMibPPtrBits > 32
+									// A fixed-size actor drain can put every collection boundary on the pool job.
+									if ((ThreadLocal.m_nProcessedEntries & (gc_ArenaGCEntryInterval - 1)) == 0)
+										Checkout.f_GarbageCollectLocalArenaIfPending();
+#endif
 									fp_DrainCheckpoint(_Queue, DMibConfig_Concurrency_LocalQueueTargetSize);
+								}
 #if DMibConfig_Concurrency_LocalFirstScheduler && DMibConfig_Concurrency_LocalFirstDistribution
 								else if (_Queue.m_JobQueueLocal.m_nEntries >= DMibConfig_Concurrency_LocalQueueTargetSize * 2)
 									fp_OfferExcessWork(_Queue, true);
@@ -1242,7 +1246,7 @@ namespace NMib::NConcurrency
 				}
 
 #if DMibPPtrBits > 32
-#	if DMibConfig_Concurrency_EagerArenaGC && DMibConfig_Concurrency_EagerArenaGC != 3
+#	if DMibConfig_Concurrency_ArenaGCBeforePark
 				// Leave a clean arena behind before parking; the background cleanup thread rarely
 				// wins the arena lock, so this is the last reliable collect until the next wake
 				Checkout.f_GarbageCollectLocalArenaIfPending();

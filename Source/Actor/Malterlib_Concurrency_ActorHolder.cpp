@@ -295,9 +295,7 @@ namespace NMib::NConcurrency
 			// collect engages at all — collects at run boundaries measure ~7x more expensive
 			// than collects placed deep inside a drain, so this must only fire as a last
 			// resort. Checked per run, not per message, which keeps the drain loop untouched
-			// and makes the bound proportional to processing activity. Eager mode needs no
-			// backstop: every processed entry collects, and a thread that processes nothing
-			// is not allocating either.
+			// and makes the bound proportional to processing activity.
 			if (++ThreadLocal.m_nRunsSinceGarbageCollect >= 65536)
 			{
 				ThreadLocal.m_nRunsSinceGarbageCollect = 0;
@@ -374,15 +372,14 @@ namespace NMib::NConcurrency
 						// for their own arena's cross-thread free backlog: the checkout is held
 						// for the whole drain and re-acquired immediately after a park, so the
 						// background cleanup thread rarely gets the arena lock, and the allocation
-						// slow path stops at the first freed block. Eager mode collects at every
-						// entry boundary — the has-pending guard makes the idle case a cheap
-						// check, and the backlog never grows past one entry's worth of frees.
+						// slow path stops at the first freed block. Mode 3 uses the thread's
+						// cumulative count so short drains also contribute to the next check.
 						// The lazy heuristic collects deep inside long drains only, where the
 						// arena's metadata is hot and the backlog is fresh — firing the same
 						// collect at the same rate at uniform points measures ~25% slower on
 						// UiStress.
 #if DMibConfig_Concurrency_EagerArenaGC == 3
-						if ((nProcessedEntries & (64 * 1024 - 1)) == 0)
+						if ((nProcessedEntries & (gc_ArenaGCEntryInterval - 1)) == 0)
 #elif DMibConfig_Concurrency_EagerArenaGC == 2
 						int64 NowCycles = NTime::NPlatform::fg_Timer_CyclesFast();
 						if (NowCycles - ThreadLocal.m_LastArenaCollectCycles >= int64(DMibConfig_Concurrency_ArenaGCIntervalCycles)) [[unlikely]]
@@ -996,8 +993,7 @@ namespace NMib::NConcurrency
 #if DMibPPtrBits > 32
 		auto Checkout = fg_GetSys()->f_MemoryManager_Checkout();
 #	if DMibConfig_Concurrency_EagerArenaGC
-		// Mirror the pool thread loop: collect the backlog that accumulated while this thread
-		// slept before it starts allocating for new work
+		// Check the initial checkout before processing queued work.
 		Checkout.f_GarbageCollectLocalArenaIfPending();
 		ThreadLocal.m_nRunsSinceGarbageCollect = 0;
 #	endif
@@ -1047,7 +1043,7 @@ namespace NMib::NConcurrency
 			}
 
 #if DMibPPtrBits > 32
-#	if DMibConfig_Concurrency_EagerArenaGC && DMibConfig_Concurrency_EagerArenaGC != 3
+#	if DMibConfig_Concurrency_ArenaGCBeforePark
 			Checkout.f_GarbageCollectLocalArenaIfPending();
 			ThreadLocal.m_nRunsSinceGarbageCollect = 0;
 #	endif

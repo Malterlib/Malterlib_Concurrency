@@ -213,6 +213,14 @@ Target
 						MalterlibMemoryManagerFlavor "BlockLists"
 					}
 				}
+				Compile.PreprocessorDefines += "DMibConfig_Concurrency_ArenaGCBeforePark=1"
+				{
+					&
+					{
+						MalterlibMemoryManager "Malterlib"
+						MalterlibMemoryManager_BackgroundCleanup false
+					}
+				}
 			}
 			%File "Source/Actor/Malterlib_Concurrency_RunLoop_OSMain_MacOS.mm"
 			{

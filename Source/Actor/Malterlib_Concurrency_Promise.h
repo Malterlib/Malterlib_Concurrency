@@ -957,7 +957,7 @@ namespace NMib::NConcurrency
 
 		DMibWaitsForCompletion auto f_CallSync() &&;
 		auto f_CallSync(fp64 _Timeout) &&;
-		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop) &&;
+		DMibWaitsForCompletion auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop) &&;
 		auto f_CallSync(NStorage::TCSharedPointer<CRunLoop> const &_pRunLoop, fp64 _Timeout) &&;
 
 		TCFuture &&f_Move();

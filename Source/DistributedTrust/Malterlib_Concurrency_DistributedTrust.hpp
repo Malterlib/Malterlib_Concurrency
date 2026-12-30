@@ -292,10 +292,7 @@ namespace NMib::NConcurrency
 		for (auto &Result : co_await fg_AllDoneWrapped(Results))
 		{
 			if (!Result)
-			{
-				DMibLogCategoryStr(State.f_NewActorErrorCategory());
-				DMibLog(Error, "{}: {}", State.f_NewActorErrorPrefix(), Result.f_GetExceptionStr());
-			}
+				DMibLogWithCategoryStr(State.f_NewActorErrorCategory(), Error, "{}: {}", State.f_NewActorErrorPrefix(), Result.f_GetExceptionStr());
 		}
 
 		co_return {};
@@ -434,10 +431,7 @@ namespace NMib::NConcurrency
 				for (auto &Result : co_await fg_AllDoneWrapped(Results))
 				{
 					if (!Result)
-					{
-						DMibLogCategoryStr(pThis->f_NewActorErrorCategory());
-						DMibLog(Error, "{}: {}", pThis->f_NewActorErrorPrefix(), Result.f_GetExceptionStr());
-					}
+						DMibLogWithCategoryStr(pThis->f_NewActorErrorCategory(), Error, "{}: {}", pThis->f_NewActorErrorPrefix(), Result.f_GetExceptionStr());
 				}
 
 				co_return {};
@@ -489,8 +483,15 @@ namespace NMib::NConcurrency
 										auto Result = co_await fg_Move(OnNewActorFinished).f_Wrap();
 										if (!Result)
 										{
-											DMibLogCategoryStr(pThis->f_RemoveActorErrorCategory());
-											DMibLog(Error, "{}: Failed to destroy on new actor finished: {}", pThis->f_RemoveActorErrorPrefix(), Result.f_GetExceptionStr());
+											DMibLogWithCategoryStr
+												(
+													pThis->f_RemoveActorErrorCategory()
+													, Error
+													, "{}: Failed to destroy on new actor finished: {}"
+													, pThis->f_RemoveActorErrorPrefix()
+													, Result.f_GetExceptionStr()
+												)
+											;
 										}
 									}
 
@@ -545,10 +546,7 @@ namespace NMib::NConcurrency
 				for (auto &Result : co_await fg_AllDoneWrapped(Results))
 				{
 					if (!Result)
-					{
-						DMibLogCategoryStr(pThis->f_RemoveActorErrorCategory());
-						DMibLog(Error, "{}: {}", pThis->f_RemoveActorErrorPrefix(), Result.f_GetExceptionStr());
-					}
+						DMibLogWithCategoryStr(pThis->f_RemoveActorErrorCategory(), Error, "{}: {}", pThis->f_RemoveActorErrorPrefix(), Result.f_GetExceptionStr());
 				}
 
 				co_return {};

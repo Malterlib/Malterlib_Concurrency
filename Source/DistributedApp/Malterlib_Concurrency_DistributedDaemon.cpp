@@ -554,7 +554,7 @@ namespace NMib::NConcurrency
 				{
 					return fg_RunDaemon(*this, _Params, mp_Settings, false, EDaemonAction_RunAsProgram);
 				}
-				, EDistributedAppCommandFlag_DontApplyLogging
+				, EDistributedAppCommandFlag_DontApplyLogging | EDistributedAppCommandFlag_WaitsForTermination
 			)
 		;
 		Section.f_RegisterDirectCommand
@@ -573,7 +573,7 @@ namespace NMib::NConcurrency
 				{
 					return fg_RunDaemon(*this, _Params, mp_Settings, false, EDaemonAction_RunAsProgramNoDebug);
 				}
-				, EDistributedAppCommandFlag_DontApplyLogging
+				, EDistributedAppCommandFlag_DontApplyLogging | EDistributedAppCommandFlag_WaitsForTermination
 			)
 		;
 		Section.f_RegisterDirectCommand
@@ -622,7 +622,7 @@ namespace NMib::NConcurrency
 				{
 					return fg_RunDaemon(*this, _Params, mp_Settings, false, EDaemonAction_Run);
 				}
-				, EDistributedAppCommandFlag_DontApplyLogging
+				, EDistributedAppCommandFlag_DontApplyLogging | EDistributedAppCommandFlag_WaitsForTermination
 			)
 		;
 	}

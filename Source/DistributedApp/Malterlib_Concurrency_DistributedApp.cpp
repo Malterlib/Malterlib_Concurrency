@@ -1559,6 +1559,9 @@ namespace NMib::NConcurrency
 				(
 					[&](NEncoding::CEJsonSorted const &_Params, EDistributedAppCommandFlag _Flags)
 					{
+						if (!(_Flags & EDistributedAppCommandFlag_WaitsForTermination))
+							NProcess::NPlatform::fg_Process_EndOnTerminationRequest();
+
 						if (!(_Flags & EDistributedAppCommandFlag_DontApplyLogging))
 							m_ApplyLoggingResults = fg_ApplyLoggingOption(_Params, nullptr);
 
@@ -1603,7 +1606,12 @@ namespace NMib::NConcurrency
 							bStartLocal = true;
 						}
 						else
+						{
 							AppType = EDistributedAppType_CommandLine;
+
+							// Without a local app there is nothing to stop cleanly while the command connects to the running app.
+							NProcess::NPlatform::fg_Process_EndOnTerminationRequest();
+						}
 
 						if (!(_Flags & EDistributedAppCommandFlag_DontApplyLogging))
 							m_ApplyLoggingResults = fg_ApplyLoggingOption(_Params, nullptr);
@@ -1696,6 +1704,9 @@ namespace NMib::NConcurrency
 		)
 		-> aint
 	{
+		// The code of the app that runs before the command or daemon waits for termination can take any time.
+		NProcess::NPlatform::fg_Process_KeepTerminationRequest();
+
 		TCSharedPointer<CRunLoop> pRunLoop = _pRunLoop;
 		if (!pRunLoop)
 			pRunLoop = fg_Construct<CDefaultRunLoop>();

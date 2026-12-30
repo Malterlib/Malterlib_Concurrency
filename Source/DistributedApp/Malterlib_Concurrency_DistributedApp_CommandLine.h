@@ -259,11 +259,12 @@ namespace NMib::NConcurrency
 
 	enum EDistributedAppCommandFlag
 	{
-		EDistributedAppCommandFlag_None               = 0
-		, EDistributedAppCommandFlag_RunLocalApp      = DMibBit(0)
-		, EDistributedAppCommandFlag_WaitForRemotes   = DMibBit(1)
-		, EDistributedAppCommandFlag_DontApplyLogging = DMibBit(2)
-		, EDistributedAppCommandFlag_FailIfNotRunning = DMibBit(3) // Fail at once with m_NotRunningMessage when the app does not listen
+		EDistributedAppCommandFlag_None                  = 0
+		, EDistributedAppCommandFlag_RunLocalApp         = DMibBit(0)
+		, EDistributedAppCommandFlag_WaitForRemotes      = DMibBit(1)
+		, EDistributedAppCommandFlag_DontApplyLogging    = DMibBit(2)
+		, EDistributedAppCommandFlag_FailIfNotRunning    = DMibBit(3) // Fail at once with m_NotRunningMessage when the app does not listen
+		, EDistributedAppCommandFlag_WaitsForTermination = DMibBit(4) // The direct command waits for termination, so a request that comes earlier is kept for it
 	};
 
 	struct CCommandLineSpecificationDistributedAppCustomization
